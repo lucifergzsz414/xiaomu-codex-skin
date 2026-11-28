@@ -151,10 +151,10 @@ html[data-xiaomu-native-skin="v1"] [role="tooltip"] {
 }
 /* Native approval descriptions use alpha utilities instead of the plain alias.
    Keep warning and destructive hues distinct; never change approval state. */
-html[data-xiaomu-native-skin="v1"] :is([class~="text-codex-description/80"], [class~="text-text-tertiary/90"], [class~="text-text/60"][class~="max-w-[80ch]"]):not(pre *, code *) {
+html[data-xiaomu-native-skin="v1"] :is(.text-codex-description\/80, .text-text-tertiary\/90, .text-text\/60.max-w-\[80ch\]):not(pre *, code *) {
   color: #526850 !important;
 }
-html[data-xiaomu-native-skin="v1"] :is([role="dialog"], [role="alertdialog"], [class~="group/automatic-approval-review"]) .text-warning:not(pre *, code *) {
+html[data-xiaomu-native-skin="v1"] :is([role="dialog"], [role="alertdialog"], .group\/automatic-approval-review) .text-warning:not(pre *, code *) {
   color: #946019 !important;
 }
 html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] button.text-chart-red:not(:disabled, [aria-disabled="true"]),
@@ -163,7 +163,7 @@ html[data-xiaomu-native-skin="v1"] :is([role="dialog"], [role="alertdialog"]) bu
 }
 /* Native window navigation can retain explicit white foregrounds after a
    temporary theme switch. Restrict this override to chrome controls. */
-html[data-xiaomu-native-skin="v1"] :is(nav[class~="group/sidebar-rail"], header.draggable) :is(button, [role="button"], button svg) {
+html[data-xiaomu-native-skin="v1"] :is(nav.group\/sidebar-rail, header.draggable) :is(button, [role="button"], button svg) {
   color: #48694e !important;
 }
 html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="main"],
@@ -349,7 +349,7 @@ html[data-xiaomu-native-skin="v1"] :is([data-orbit-profile] button,.messaging-ro
 }
 /* Keep native timestamp visibility, compact header sizing and stop-button
    semantics. Only the expanded profile's padding and composer tokens change. */
-html[data-xiaomu-native-skin="v1"] [data-orbit-profile-identity][class~="pt-4"] {
+html[data-xiaomu-native-skin="v1"] [data-orbit-profile-identity].pt-4 {
   padding-top:12px;
   padding-bottom:8px;
 }
@@ -377,7 +377,7 @@ html[data-xiaomu-native-skin="v1"] .messaging-root .message-list {
 }
 /* The dot profile is a sticky sibling of the transcript; its native scroll
    animation and measured height remain intact while text scrolls behind it. */
-html[data-xiaomu-native-skin="v1"] [class~="sticky"][class~="top-0"]:has(> [data-orbit-profile-identity]) {
+html[data-xiaomu-native-skin="v1"] .sticky.top-0:has(> [data-orbit-profile-identity]) {
   background:#f5f8ef;
   box-shadow:0 1px 0 #d5e0cb,0 6px 12px #48694e08;
 }
@@ -388,10 +388,10 @@ html[data-xiaomu-native-skin="v1"] [data-orbit-profile-identity] {
 /* Replace only the profile artwork paint. Native button, sizing, accessible
    label, status text and hero/compact transitions continue to belong to Dot. */
 /* The conversation's floating header differs from the profile side panel. */
-html[data-xiaomu-native-skin="v1"] [class~="group/orbit-profile"]:has(> [data-orbit-profile-trigger]) [class~="size-14"] {
+html[data-xiaomu-native-skin="v1"] .group\/orbit-profile:has(> [data-orbit-profile-trigger]) .size-14 {
   background:var(--xm-native-portrait-image) center / contain no-repeat;
 }
-html[data-xiaomu-native-skin="v1"] [class~="group/orbit-profile"]:has(> [data-orbit-profile-trigger]) [class~="size-14"]::after {
+html[data-xiaomu-native-skin="v1"] .group\/orbit-profile:has(> [data-orbit-profile-trigger]) .size-14::after {
   content:"";
   position:absolute;
   inset:0;
@@ -399,10 +399,10 @@ html[data-xiaomu-native-skin="v1"] [class~="group/orbit-profile"]:has(> [data-or
   pointer-events:none;
   background:var(--xm-native-portrait-image) center / contain no-repeat;
 }
-html[data-xiaomu-native-skin="v1"] [class~="group/orbit-profile"]:has(> [data-orbit-profile-trigger]) [class~="size-14"] > :first-child {
+html[data-xiaomu-native-skin="v1"] .group\/orbit-profile:has(> [data-orbit-profile-trigger]) .size-14 > :first-child {
   opacity:0 !important;
 }
-html[data-xiaomu-native-skin="v1"] [class~="origin-top"]:has([class~="group/orbit-profile"] > [data-orbit-profile-trigger]) {
+html[data-xiaomu-native-skin="v1"] .origin-top:has(.group\/orbit-profile > [data-orbit-profile-trigger]) {
   background-color:#f5f8ef;
   box-shadow:0 1px 0 #d5e0cb,0 6px 12px #48694e08;
 }
@@ -418,7 +418,7 @@ html[data-xiaomu-native-skin="v1"] [data-orbit-profile-identity] [data-character
 @media(max-width:600px) {
   html[data-xiaomu-native-skin="v1"] .messaging-root .message-bubble { border-radius:14px; padding:10px 12px; }
 }
-html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="main"] [class~="group/turn-diff-header"] { border-bottom: 1px solid #d3dfca; background: #f2f6ec; }
+html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="main"] .group\/turn-diff-header { border-bottom: 1px solid #d3dfca; background: #f2f6ec; }
 html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="main"] .thread-scroll-container pre { border-radius: 6px; }
 html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="main"] [data-xiaomu-native-part="composer"] { border-radius: 8px; box-shadow: 0 3px 18px #48694e0d,inset 0 0 0 3px #f2f6ec; }
 /* Settings titles retain their native text and original control associations. */
@@ -503,12 +503,12 @@ html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-panel-part="diff-panel"] 
 }
 /* Observed native path values and Worktrees inputs have fixed-width wrappers.
    Wrap these rows so descriptions never collapse into a vertical strip. */
-html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] [class~="@container/settings-row"]:has(span.font-mono.w-48),
-html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] [class~="@container/settings-row"]:has(> :last-child .w-72 > input) {
+html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] .\@container\/settings-row:has(span.font-mono.w-48),
+html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] .\@container\/settings-row:has(> :last-child .w-72 > input) {
   flex-wrap: wrap; row-gap: 8px;
 }
-html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] [class~="@container/settings-row"]:has(span.font-mono.w-48) > :first-child,
-html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] [class~="@container/settings-row"]:has(> :last-child .w-72 > input) > :first-child {
+html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] .\@container\/settings-row:has(span.font-mono.w-48) > :first-child,
+html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="settings"] .\@container\/settings-row:has(> :last-child .w-72 > input) > :first-child {
   flex-basis: 220px;
 }
 /* Use the native review header's existing container; do not replace its
