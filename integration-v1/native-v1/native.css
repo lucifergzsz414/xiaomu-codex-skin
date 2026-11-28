@@ -298,14 +298,12 @@ html[data-xiaomu-native-skin="v1"] .messaging-root .message-bubble-wrap { min-wi
 /* Dot owns grouping (including date/sender boundaries). Paint one decorative
    portrait per native assistant group; never insert nodes into message text. */
 html[data-xiaomu-native-skin="v1"] .messaging-root .message-row.assistant:not(.self),
-html[data-xiaomu-native-skin="v1"]:has([class~="group/orbit-profile"] > [data-orbit-profile-trigger]) .messaging-root .message-row:not(.self),
 html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="dot"] .message-row:not(.self) {
   position:relative;
   box-sizing:border-box;
   padding-inline-start:36px;
 }
 html[data-xiaomu-native-skin="v1"] .messaging-root .message-row.assistant:not(.self):not(.grouped-previous)::before,
-html[data-xiaomu-native-skin="v1"]:has([class~="group/orbit-profile"] > [data-orbit-profile-trigger]) .messaging-root .message-row:not(.self):not(.grouped-previous)::before,
 html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="dot"] .message-row:not(.self):not(.grouped-previous)::before {
   content:"";
   position:absolute;
@@ -318,10 +316,8 @@ html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="dot"] .message-row:
 }
 @media(max-width:600px) {
   html[data-xiaomu-native-skin="v1"] .messaging-root .message-row.assistant:not(.self),
-html[data-xiaomu-native-skin="v1"]:has([class~="group/orbit-profile"] > [data-orbit-profile-trigger]) .messaging-root .message-row:not(.self),
 html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="dot"] .message-row:not(.self) { padding-inline-start:30px; }
   html[data-xiaomu-native-skin="v1"] .messaging-root .message-row.assistant:not(.self):not(.grouped-previous)::before,
-html[data-xiaomu-native-skin="v1"]:has([class~="group/orbit-profile"] > [data-orbit-profile-trigger]) .messaging-root .message-row:not(.self):not(.grouped-previous)::before,
 html[data-xiaomu-native-skin="v1"] [data-xiaomu-native-part="dot"] .message-row:not(.self):not(.grouped-previous)::before { width:24px; height:28px; }
 }
 html[data-xiaomu-native-skin="v1"] .messaging-root .message-meta { color:#526b50; }

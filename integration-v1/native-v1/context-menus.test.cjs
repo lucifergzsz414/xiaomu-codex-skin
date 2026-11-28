@@ -25,7 +25,9 @@ function setup({legacy=profile(Legacy),variants=[profile(x)],type=x,decoys=[],ba
  const root={tag:3,stateNode:{current:null},flags:0};root.stateNode.current=root;menu.return=root;root.child=menu;
  let inner=menu;for(const decoy of decoys){const f={type:decoy,flags:0,return:inner};inner.child=f;inner=f;}
  const dom={type:'div',stateNode:host,flags:0,return:inner};inner.child=dom;host.__reactFiberFixture=dom;
- const document={documentElement:{getAttribute:()=> 'v1'},addEventListener:(name,f)=>listeners[name].push(f),removeEventListener:(name,f)=>{listeners[name]=listeners[name].filter(x=>x!==f);},querySelector:()=>{queries.seed++;return host;},querySelectorAll:()=>{queries.menus++;return menus;}};
+ let seed=host,fiberReads=0;
+ for(const fiber of [menu,dom]){let parent=fiber.return;Object.defineProperty(fiber,'return',{configurable:true,get(){fiberReads++;return parent;},set(value){parent=value;}});}
+ const document={documentElement:{getAttribute:()=> 'v1'},addEventListener:(name,f)=>listeners[name].push(f),removeEventListener:(name,f)=>{listeners[name]=listeners[name].filter(x=>x!==f);},querySelector:()=>{queries.seed++;return seed;},querySelectorAll:()=>{queries.menus++;return menus;}};
  function fire(e){for(const f of [...listeners[e.type]]){f(e);if(e.stopped)break;}if(!e.stopped&&e.synthetic){events.push(e);menu.memoizedState.next.memoizedState='dropdown';}}
  class MouseEvent {constructor(type,init){Object.assign(this,init);this.type=type;this.target=host;this.synthetic=true;this.prevented=false;}preventDefault(){this.prevented=true;}stopImmediatePropagation(){this.stopped=true;}}
  host.dispatchEvent=fire;
@@ -33,7 +35,7 @@ function setup({legacy=profile(Legacy),variants=[profile(x)],type=x,decoys=[],ba
  const create=vm.runInNewContext(source+';createContextMenuSkin',context);const skin=create();
  function open(keyboard=false){const e={type:keyboard?'keydown':'contextmenu',key:keyboard?'ContextMenu':undefined,target:host,button:2,buttons:2,clientX:8,clientY:8,preventDefault(){this.prevented=true;},stopImmediatePropagation(){this.stopped=true;}};fire(e);return e;}
  function flushFrames(){for(let i=0;frames.length&&i<30;i++)frames.shift()();assert.equal(frames.length,0);}
- return {skin,menu,host,menus,queries,listeners,events,open,flushFrames,closeArguments,window:context.window,get calls(){return calls;},get closeCalls(){return closeCalls;}};
+ return {skin,menu,host,menus,queries,listeners,events,open,flushFrames,closeArguments,window:context.window,get calls(){return calls;},get closeCalls(){return closeCalls;},get fiberReads(){return fiberReads;},set seed(value){seed=value;}};
 }
 async function ready(fixture){fixture.skin.sync();await new Promise(resolve=>setImmediate(resolve));fixture.skin.sync();}
 test('structural menu layouts share one DOM read per aggregate sync and open check',()=>{
@@ -44,6 +46,34 @@ test('structural menu layouts share one DOM read per aggregate sync and open che
  assert.equal(f.skin.hasOpenMenu(),false);
  assert.deepEqual(f.queries,{seed:1,menus:2});
  f.skin.clear();
+});
+
+test('five empty menu layouts probe a stable seed once, then perform no Fiber traversal across repeated syncs',()=>{
+ const f=setup({legacy:null,variants:registry.profiles});f.skin.sync();
+ const first=f.fiberReads;assert.ok(first>0);
+ for(let round=0;round<100;round++)f.skin.sync();
+ console.log(JSON.stringify({metric:'empty-menu-seed-parent-reads',layouts:registry.profiles.length,rounds:100,initial:first,repeated:f.fiberReads-first}));
+ assert.equal(f.fiberReads-first,0);assert.equal(f.skin.inspect().ready,true);
+ f.open();f.flushFrames();f.menus.push(f.host);f.skin.sync();
+ assert.equal(f.skin.inspect().styled,1);assert.equal(f.skin.hasOpenMenu(),true);f.skin.clear();
+});
+
+test('a replacement seed or attached host Fiber is probed again without caching unmounted attachments',()=>{
+ const f=setup({legacy:null,variants:registry.profiles}),attachment=f.host.__reactFiberFixture;
+ f.host.__reactFiberFixture=null;f.skin.sync();assert.equal(f.skin.inspect().ready,false);
+ f.host.__reactFiberFixture=attachment;f.skin.sync();assert.equal(f.skin.inspect().ready,true);
+ const before=f.fiberReads,newSeed=new Element();newSeed.__reactFiberFixture=attachment;f.seed=newSeed;
+ f.skin.sync();assert.ok(f.fiberReads>before);
+ const replacement={...attachment,stateNode:newSeed};f.menu.child=replacement;newSeed.__reactFiberFixture=replacement;
+ const replaced=f.fiberReads;f.skin.sync();assert.ok(f.fiberReads>replaced);
+ const stable=f.fiberReads;f.skin.sync();assert.equal(f.fiberReads,stable);f.skin.clear();
+});
+
+test('an idle seed probe never substitutes cached component validation for the live opening event',()=>{
+ const f=setup({type:sameNameWrongHash});f.skin.sync();
+ for(let round=0;round<10;round++)f.skin.sync();
+ f.menu.type=x;
+ assert.equal(f.open().prevented,true);f.flushFrames();assert.equal(f.events.length,1);f.skin.clear();
 });
 
 test('aggregate menu snapshots refresh between calls and retain native replay and cleanup',async()=>{

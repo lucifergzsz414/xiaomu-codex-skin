@@ -43,7 +43,7 @@ function createContextMenuSkin(options={}) {
       };
     }
   }
-  const contract=options.contract||config.nativeMenu, records=new Map(), marks=new Map(), verified=new WeakSet(), sourceMatches=new WeakMap(), forwarded=new WeakSet();
+  const contract=options.contract||config.nativeMenu, records=new Map(), marks=new Map(), verified=new WeakSet(), sourceMatches=new WeakMap(), forwarded=new WeakSet(), seedFibers=new WeakMap();
   const layout=contract;
   let stopped=false, generation=0, ready=false;
   const activity={switches:0,replays:0,resets:0,fallbacks:0};
@@ -220,8 +220,14 @@ function createContextMenuSkin(options={}) {
   function sync(snapshot){
     if(stopped||!contract)return;
     if(document.documentElement.getAttribute('data-xiaomu-native-skin')!=='v1'){reset();return;}
-    const seed=snapshot?snapshot.seed:document.querySelector('[data-app-action-sidebar-thread-row]');if(seed)verify(component(seed));
-    const menus=(snapshot?snapshot.menus:[...document.querySelectorAll('[role="menu"][data-radix-menu-content], [data-native-menu-surface] [role="menu"]')]).filter(node=>{const f=component(node);verify(f);return f&&verified.has(f.type)&&(layout.popover?f.memoizedState?.memoizedState?.kind==='popover':f.memoizedProps?.disableNative===true);});
+    const seed=snapshot?snapshot.seed:document.querySelector('[data-app-action-sidebar-thread-row]');
+    const seedFiber=seed?.[Object.keys(seed).find(key=>key.startsWith('__reactFiber'))],probed=!!seedFiber&&seedFibers.get(seed)===seedFiber;
+    // An unchanged sidebar host needs no repeated Fiber walk. Opening a menu
+    // still resolves and validates its current component in onOpen.
+    if(seed&&!probed){verify(component(seed));if(seedFiber)seedFibers.set(seed,seedFiber);else seedFibers.delete(seed);}
+    const nativeMenus=snapshot?snapshot.menus:[...document.querySelectorAll('[role="menu"][data-radix-menu-content], [data-native-menu-surface] [role="menu"]')];
+    if(probed&&!nativeMenus.length&&!marks.size&&!records.size)return;
+    const menus=nativeMenus.filter(node=>{const f=component(node);verify(f);return f&&verified.has(f.type)&&(layout.popover?f.memoizedState?.memoizedState?.kind==='popover':f.memoizedProps?.disableNative===true);});
     for(const [node,header]of marks)if(!menus.includes(node))unmark(node,header);
     for(const node of menus)if(!marks.has(node)&&!node.hasAttribute('data-xiaomu-native-menu')){
       const header=element('div','','xiaomu-menu-signature');header.setAttribute('data-xiaomu-native-decoration','menu-signature');header.setAttribute('aria-hidden','true');

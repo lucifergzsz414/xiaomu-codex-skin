@@ -51,6 +51,19 @@ function createPageSkin() {
   }
   function identifySettings(){const route=window.location.hash.startsWith('#/')?window.location.hash.slice(1).split('?')[0]:window.location.pathname;return selectSettingsSurface(document,visible,route);}
   function clear() {clearTitle();for(const image of portraits.values())image.remove();portraits.clear();for(const[node,value]of marks)if(node.getAttribute('data-xiaomu-native-page-part')===value)node.removeAttribute('data-xiaomu-native-page-part');marks.clear();}
+  function refreshReplies(main) {
+    const replies=new Set(main?selectReplyDecorations(main):[]);
+    for(const[node,image]of portraits)if(!replies.has(node)||!image.isConnected){
+      image.remove();portraits.delete(node);
+      if(marks.get(node)==='reply'){
+        if(node.getAttribute('data-xiaomu-native-page-part')==='reply')node.removeAttribute('data-xiaomu-native-page-part');
+        marks.delete(node);
+      }
+    }
+    for(const reply of replies)if(!portraits.has(reply)) {
+      mark(reply,'reply');const image=element('img','','xiaomu-reply-chibi');image.src=config.homeCards[2].image;image.alt='';image.setAttribute('aria-hidden','true');image.setAttribute('data-xiaomu-native-decoration','reply-chibi');image.draggable=false;reply.prepend(image);portraits.set(reply,image);
+    }
+  }
   function sync(main,kind) {
     if(!main){clear();return;}
     for(const[node,value]of marks)if(!node.isConnected||!main.contains(node)){if(node.getAttribute('data-xiaomu-native-page-part')===value)node.removeAttribute('data-xiaomu-native-page-part');marks.delete(node);}
@@ -83,23 +96,10 @@ function createPageSkin() {
       }else if(!heading)clearTitle();
     } else {
       clearTitle();
-      const replies=new Set(kind==='main'?selectReplyDecorations(main):[]);
-      for(const[node,image]of portraits)if(!replies.has(node)||!image.isConnected){
-        image.remove();portraits.delete(node);
-        if(marks.get(node)==='reply'){
-          if(node.getAttribute('data-xiaomu-native-page-part')==='reply')node.removeAttribute('data-xiaomu-native-page-part');
-          marks.delete(node);
-        }
-      }
-      for(const reply of replies)if(!portraits.has(reply)) {
-        mark(reply,'reply');const image=element('img','','xiaomu-reply-chibi');image.src=config.homeCards[2].image;image.alt='';image.setAttribute('aria-hidden','true');image.setAttribute('data-xiaomu-native-decoration','reply-chibi');image.draggable=false;reply.prepend(image);portraits.set(reply,image);
-      }
+      refreshReplies(kind==='main'?main:null);
       for(const header of main.querySelectorAll('[class~="group/turn-diff-header"]'))sidebarSkin.decorate(header,'i-file-diff');
-      for(const button of main.querySelectorAll('button[aria-label]')) {
-        const label=button.getAttribute('aria-label');
-        if(/^(打开终端|显示终端|终端|Toggle terminal|Open terminal)$/.test(label))sidebarSkin.decorate(button,'i-terminal');
-      }
+      for(const button of main.querySelectorAll('button[aria-label="打开终端"],button[aria-label="显示终端"],button[aria-label="终端"],button[aria-label="Toggle terminal"],button[aria-label="Open terminal"]'))sidebarSkin.decorate(button,'i-terminal');
     }
   }
-  return {sync,clear,identifyHub,identifySettings};
+  return {sync,refreshReplies,clear,identifyHub,identifySettings};
 }

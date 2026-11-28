@@ -40,6 +40,9 @@
   let openingPlayer = null;
   let stopped = false;
   let frame = 0;
+  let focusAmbiguous = false;
+  let scrollMain = null;
+  let scrollTimer = 0;
   let paletteTransitionUntil = 0;
   const capabilities = window.__XIAOMU_INSTALLED_SESSION_V1__?.capabilities || {};
   function optionalSkin(feature, factory) {
@@ -55,15 +58,17 @@
   const overlaySkin = capabilities.overlays === false ? createSearchLoadingSkin() : createOverlaySkin();
   const contextMenuSkin = optionalSkin('contextMenus', createContextMenuSkin);
   function visible(node) {
+    const box = node.getBoundingClientRect();
+    if (!(box.width > 0 && box.height > 0 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth)) return false;
     if (!node.isConnected || node.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
     for (let ancestor = node; ancestor; ancestor = ancestor.parentElement) {
       const computed = getComputedStyle(ancestor);
       if (computed.display === 'none' || computed.visibility !== 'visible' || Number(computed.opacity) === 0) return false;
     }
-    const box = node.getBoundingClientRect();
-    return box.width > 0 && box.height > 0 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
+    return true;
   }
   function clear(keepPalette = false) {
+    scrollMain = null;
     homeBackground?.dispose();
     homeBackground = null;
     if(!keepPalette)contextMenuSkin.reset();
@@ -303,6 +308,7 @@
     const isSettings = settingsNav.length === 1 || !!settingsSurface;
     const hub = !isSettings && pageSkin.identifyHub();
     const candidates = [...document.querySelectorAll(mainSelector)].filter(node => visible(node) && (settingsSurface ? node===settingsSurface.main : isSettings || [...node.querySelectorAll(composerSelector)].some(visible)));
+    focusAmbiguous = candidates.length > 1;
     const focused = candidates.filter(node => [...node.querySelectorAll(composerSelector)].some(composer => visible(composer) && composer.contains(document.activeElement)));
     let active = candidates.length === 1 ? candidates[0] : focused.length === 1 ? focused[0] : null;
     if(hub)active=hub.main;
@@ -366,7 +372,8 @@
         desired.set(homeComposerRegion,'home-composer-region');
       }
     }
-    if ((active || dot) && desired.size === owned.size && [...desired].every(([node, value]) => owned.get(node) === value && node.getAttribute(part) === value) && (!portrait || portrait.isConnected) && homeModules.every(n=>n.isConnected)) { homeBackground?.update(); sidebarSkin.sync([...desired].find(([,value])=>value==='sidebar')?.[0]); pageSkin.sync(active,desired.get(active)); panelSkin.sync(active); reviewSkin.sync(active,desired.get(active)); if(active){overlaySkin.sync();contextMenuSkin.sync();} return; }
+    const stableMain = !focusAmbiguous && desired.get(active) === 'main' ? active : null;
+    if ((active || dot) && desired.size === owned.size && [...desired].every(([node, value]) => owned.get(node) === value && node.getAttribute(part) === value) && (!portrait || portrait.isConnected) && homeModules.every(n=>n.isConnected)) { scrollMain=stableMain; homeBackground?.update(); sidebarSkin.sync([...desired].find(([,value])=>value==='sidebar')?.[0]); pageSkin.sync(active,desired.get(active)); panelSkin.sync(active); reviewSkin.sync(active,desired.get(active)); if(active){overlaySkin.sync();contextMenuSkin.sync();} return; }
     // Replacing decorations must not toggle the palette: computed-style reads
     // between removal and reapplication can expose the original custom theme.
     const keepPalette = (!!active || !!dot || keepTransitionPalette) && document.documentElement.getAttribute(rootAttr) === 'v1';
@@ -377,6 +384,7 @@
       document.documentElement.setAttribute(rootAttr, 'v1');
     }
     for (const [node, value] of desired) mark(node, value);
+    scrollMain = stableMain;
     if (desired.get(active) === 'home') homeBackground = createHomeBackground(active);
     sidebarSkin.sync([...desired].find(([,value])=>value==='sidebar')?.[0]);
     pageSkin.sync(active,desired.get(active));
@@ -397,18 +405,43 @@
     }
   }
   function schedule() { if (!stopped && !frame) frame = requestAnimationFrame(sync); }
+  function inputFocus(node) {
+    if (!node) return false;
+    if (node.closest('[contenteditable="true"],input,textarea')) return true;
+    return owned.get(node.closest(composerSelector)) === 'composer';
+  }
+  function onFocus(event) {
+    if (!focusAmbiguous && inputFocus(event.target) && (!event.relatedTarget || inputFocus(event.relatedTarget))) return;
+    schedule();
+  }
+  function onScroll() {
+    if (stopped || scrollTimer) return;
+    scrollTimer = window.setTimeout(() => {
+      scrollTimer = 0;
+      if (stopped || frame) return;
+      if (!focusAmbiguous && scrollMain?.isConnected && owned.get(scrollMain) === 'main'
+        && document.documentElement.getAttribute(rootAttr) === 'v1'
+        && !document.documentElement.matches('.dark,[data-theme="dark"],[data-color-mode="dark"]')
+        && getComputedStyle(document.documentElement).colorScheme !== 'dark'
+        && !contextMenuSkin.hasOpenMenu() && visible(scrollMain)) {
+        pageSkin.refreshReplies?.(scrollMain);
+        homeBackground?.update();
+      } else schedule();
+    }, 120);
+  }
   const observer = new MutationObserver(records => {
     if (records.some(record => {
       const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
       if (target?.closest('[data-xiaomu-native-decoration]')) return false;
+      if (target?.closest('[contenteditable="true"],input,textarea')) return false;
       return record.type !== 'childList' || [...record.addedNodes, ...record.removedNodes].some(node => !(node.nodeType === 1 && node.hasAttribute('data-xiaomu-native-decoration')));
     })) schedule();
   });
-  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'inert', 'aria-hidden', 'class', 'style', 'data-state', 'aria-current', 'data-selected', 'data-theme', 'data-color-mode', 'data-command-menu-loading', 'data-command-menu-has-results'] });
-  document.addEventListener('focusin', schedule);
-  document.addEventListener('focusout', schedule);
+  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'inert', 'aria-hidden', 'class', 'data-state', 'aria-current', 'data-selected', 'data-theme', 'data-color-mode', 'data-command-menu-loading', 'data-command-menu-has-results'] });
+  document.addEventListener('focusin', onFocus);
+  document.addEventListener('focusout', onFocus);
   window.addEventListener('resize', schedule);
-  window.addEventListener('scroll', schedule, true);
+  window.addEventListener('scroll', onScroll, true);
   const api = {
     inspect: () => ({ version: 1, active: !stopped, decoratedParts: [...owned.values()], capabilities: {...capabilities}, contextMenus: contextMenuSkin.inspect(), backgroundMotion: homeBackground?.inspect() || { mounted: false }, opening: openingPlayer?.inspect() || { mounted: false } }),
     cleanup() {
@@ -419,10 +452,12 @@
       contextMenuSkin.clear();
       observer.disconnect();
       cancelAnimationFrame(frame);
-      document.removeEventListener('focusin', schedule);
-      document.removeEventListener('focusout', schedule);
+      window.clearTimeout(scrollTimer);
+      scrollTimer = 0;
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('focusout', onFocus);
       window.removeEventListener('resize', schedule);
-      window.removeEventListener('scroll', schedule, true);
+      window.removeEventListener('scroll', onScroll, true);
       clear();
       style.remove();
       if (window[registry] === api) delete window[registry];
