@@ -54,8 +54,9 @@ function fixture({focused=true,hidden=false,ready=true}={}){
  document.createElement=tag=>{const element=new Element(tag);created.push(element);return element;};
  const reduced=new Events();reduced.matches=false;
  const window=new Events();window.matchMedia=()=>reduced;
+ const config={openingVideo:'data:video/mp4;base64,fixture'};
  const context=vm.createContext({
-  document,window,config:{openingVideo:'data:video/mp4;base64,fixture'},
+  document,window,config,
   Date:{now:()=>now},
   setTimeout(fn,ms){const id=++serial;timers.set(id,{fn,at:now+ms});return id;},
   clearTimeout(id){timers.delete(id);},
@@ -77,7 +78,7 @@ function fixture({focused=true,hidden=false,ready=true}={}){
  function frame(){const pending=[...frames.values()];frames.clear();for(const fn of pending)fn();}
  function show(){focused=true;document.hidden=false;window.emit('focus');document.emit('visibilitychange');}
  return {
-  create,document,window,reduced,created,frames,timers,deferred,checked,advance,frame,show,element,pointer,readinessChecks,layoutChecks,
+  create,document,window,config,reduced,created,frames,timers,deferred,checked,advance,frame,show,element,pointer,readinessChecks,layoutChecks,
   elapse(ms){now+=ms;},
   setReady(value){readiness=value;},
   setFocused(value){focused=value;},
@@ -86,6 +87,37 @@ function fixture({focused=true,hidden=false,ready=true}={}){
   listeners:()=>document.count()+window.count()+reduced.count(),
  };
 }
+
+test('initial skips release the packaged source even without a video element',()=>{
+ const cases=[
+  ['not-eligible',()=>null],
+  ['missing-media',f=>{f.config.openingVideo=undefined;return f.deferred();}],
+  ['invalid-focus-grant',f=>f.deferred({expiresAt:0,canStart:null})],
+  ['reduced-motion',f=>{f.reduced.matches=true;return f.deferred();}],
+ ];
+ for(const [reason,grant] of cases){
+  const f=fixture(),player=f.create(grant(f));
+  assert.equal(player.inspect().reason,reason);
+  assert.equal(f.config.openingVideo,null,reason);
+  assert.equal(f.created.length,0,reason);
+ }
+});
+
+test('ending or clicking skip releases both the packaged and attached media',()=>{
+ for(const reason of ['ended','skip']){
+  const f=fixture(),grant=f.deferred(),media=f.config.openingVideo;
+  const player=f.create(grant),video=f.video();
+  assert.equal(video.src,media);
+  if(reason==='ended')video.emit('ended');else f.created.find(node=>node.tagName==='button').emit('click');
+  assert.equal(player.inspect().reason,reason);
+  assert.equal(f.config.openingVideo,null);
+  assert.equal(video.isConnected,false);
+  assert.equal(video.src,undefined);
+  assert.equal(video.loadCalls,1);
+  assert.equal(video.pauseCalls,1);
+  assert.equal(f.create(grant).inspect().reason,'already-consumed');
+ }
+});
 
 test('a normal grant preserves immediate playback and skip cleanup',()=>{
  const f=fixture();const player=f.create({eligible:true,hostKey:'a'.repeat(64)});
@@ -103,6 +135,7 @@ test('a deferred background grant waits without mounting or preloading video',()
  const f=fixture({focused:false,hidden:true});const player=f.create(f.deferred());
  assert.equal(player.inspect().state,'waiting');assert.equal(player.inspect().reason,'foreground');
  assert.equal(player.inspect().mounted,false);assert.equal(f.created.length,0);
+ assert.equal(f.config.openingVideo,'data:video/mp4;base64,fixture');
 });
 
 test('normal startup playback is not cancelled by controls, typing, paste or scrolling while waiting',()=>{
@@ -127,6 +160,7 @@ test('focus after the startup expiry never mounts the opening',()=>{
  const f=fixture({focused:false});const player=f.create(f.deferred({expiresAt:1000100}));
  f.advance(100);f.show();f.frame();
  assert.equal(player.inspect().reason,'focus-wait-expired');assert.equal(f.created.length,0);
+ assert.equal(f.config.openingVideo,null);
  assert.equal(f.listeners(),0);assert.equal(f.frames.size,0);
 });
 test('pending user activity preserves the single foreground playback',()=>{
@@ -285,9 +319,11 @@ test('blur after deferred mount and late play completion remain cleaned up',asyn
  assert.equal(video.pauseCalls,pauses+1);assert.equal(player.inspect().reason,'blur');
 });
 test('duplicate host grants cannot queue a second opening',()=>{
- const f=fixture({focused:false});const first=f.create(f.deferred());const second=f.create(f.deferred());
+ const f=fixture({focused:false}),media=f.config.openingVideo;
+ const first=f.create(f.deferred()),second=f.create(f.deferred());
  assert.equal(first.inspect().state,'waiting');assert.equal(second.inspect().reason,'already-consumed');
- f.show();f.frame();assert.equal(f.video().playCalls,1);
+ assert.equal(f.config.openingVideo,null);
+ f.show();f.frame();assert.equal(f.video().playCalls,1);assert.equal(f.video().src,media);
 });
 test('queued foreground rechecks reduced motion before mounting',()=>{
  const f=fixture({focused:false});const player=f.create(f.deferred());

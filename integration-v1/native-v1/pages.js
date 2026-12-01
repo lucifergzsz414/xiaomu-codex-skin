@@ -9,13 +9,15 @@ function selectDotSurface(doc, isVisible) {
 }
 function selectReplyDecorations(main) {
   const replies=[];
-  for(const node of main.querySelectorAll('[data-markdown-text-style="assistant-message"]')) {
-    if(!visible(node) || node.closest('.messaging-root,[data-user-message-bubble="true"],[data-conversation-role="user"]') ||
-      node.parentElement?.closest('[data-markdown-text-style="assistant-message"]'))continue;
+  const candidates=main.querySelectorAll('[data-markdown-text-style="assistant-message"]');
+  for(let i=candidates.length-1;i>=0;i--) {
+    const node=candidates[i];
+    if(node.closest('.messaging-root,[data-user-message-bubble="true"],[data-conversation-role="user"]') ||
+      node.parentElement?.closest('[data-markdown-text-style="assistant-message"]') || !visible(node))continue;
     replies.push(node);
     if(replies.length===8)break;
   }
-  return replies;
+  return replies.reverse();
 }
 function selectSettingsSurface(doc, isVisible, route) {
   const match=/^\/settings\/([a-z0-9-]+)(?:\/|$)/.exec(route||'');

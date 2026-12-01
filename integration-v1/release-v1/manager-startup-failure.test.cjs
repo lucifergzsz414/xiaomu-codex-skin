@@ -129,6 +129,22 @@ $last=if([IO.File]::Exists($startupFailureFile)){Get-Content -LiteralPath $start
  }
 });
 
+test('a failed engine exit is retained by Attach without opening a failure dialog',()=>{
+ for(const shell of shells){
+  const f=fixture();try{
+   const result=f.run(shell,`$Mode='Attach';$failureStage='engine';$engineExitCode=1
+$lock=[IO.File]::Open((Join-Path $root 'session.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+$maintenance=Enter-XiaomuMaintenance $root
+$script:injectedFailure=[InvalidOperationException]::new('Skin session stopped; inspect status.json.')
+. $handler
+[pscustomobject]@{receipt=(Get-Content -LiteralPath $startupFailureFile -Raw|ConvertFrom-Json);status=(Get-Content -LiteralPath $statusFile -Raw|ConvertFrom-Json);dialogCount=$script:dialogCount;exitRequested=$script:exitRequested;locksReleased=($null -eq $lock -and $null -eq $maintenance)}|ConvertTo-Json -Depth 5 -Compress`);
+   assert.equal(result.receipt.errorCode,'engine-exited');assert.equal(result.receipt.mode,'Attach');assert.equal(result.receipt.failureStage,'engine');
+   assert.equal(result.status.status,'stopped-check-required');assert.equal(result.status.engineExitCode,1);
+   assert.equal(result.dialogCount,0);assert.equal(result.exitRequested,true);assert.equal(result.locksReleased,true);
+  }finally{f.cleanup();}
+ }
+});
+
 test('an unwritable failure receipt still releases both locks before showing the failure dialog',()=>{
  for(const shell of shells){
   const f=fixture();try{

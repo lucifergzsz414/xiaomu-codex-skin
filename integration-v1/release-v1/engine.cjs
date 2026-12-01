@@ -112,7 +112,7 @@ function createStartupTiming({now=()=>performance.now()}={}){
 function startupDelay({kind,attempt=1,elapsedMs,firstApplied=false,activePages=0}){
  const startup=!firstApplied&&Number.isFinite(elapsedMs)&&elapsedMs>=0&&elapsedMs<60000;
  if(kind==='endpoint')return startup?Math.min(1500,500*2**Math.min(attempt-1,2)):Math.min(10000,1500*2**Math.min(attempt-1,3));
- if(kind==='poll')return activePages>0||!startup?1500:elapsedMs<15000?120:500;
+ if(kind==='poll')return activePages>0?3000:!startup?1500:elapsedMs<15000?120:500;
  throw new TypeError('Unknown startup delay kind');
 }
 async function waitForTargets({gate,fetchTargets,sleep,stopped,onRetry,getEndpointDelay=attempt=>startupDelay({kind:'endpoint',attempt,firstApplied:true})}){
@@ -206,7 +206,7 @@ function applyExpression(bundle,token,capabilities=null,guardianSource='',captio
  const captionSetup=captionSource?'window[key].captionContrast=('+captionSource+');':'';
  return `(() => {
   const key=${JSON.stringify(marker)},token=${JSON.stringify(token)};
-  if(window[key])return {owned:window[key].token===token,active:!!window.__XIAOMU_NATIVE_SKIN_V1__};
+  if(window[key])return {owned:window[key].token===token,active:!!window.__XIAOMU_NATIVE_SKIN_V1__,painted:${activeExpression}};
   if(window.__XIAOMU_NATIVE_SKIN_V1__||document.querySelector('#xiaomu-native-style-v1,html[data-xiaomu-native-skin]'))return {owned:false,conflict:true};
   const openingCheck=${openingContext?(waitForForeground?openingForegroundProbe:openingTargetProbe):'null'};
   window[key]={token,capabilities:${JSON.stringify(capabilities)},opening:${openingSetup}};
@@ -217,7 +217,7 @@ function applyExpression(bundle,token,capabilities=null,guardianSource='',captio
    window[key].style=document.getElementById?.('xiaomu-native-style-v1')||null;
    ${compatibilityNoticeSource}
    const inspected=window.__XIAOMU_NATIVE_SKIN_V1__?.inspect();
-   const result={owned:true,active:!!window.__XIAOMU_NATIVE_SKIN_V1__,parts:inspected?.decoratedParts||[]};
+   const result={owned:true,active:!!window.__XIAOMU_NATIVE_SKIN_V1__,painted:${activeExpression},parts:inspected?.decoratedParts||[]};
    ${openingReport}
    return result;
   }catch(e){window[key]?.guardianCompatibility?.cleanup();window[key]?.captionContrast?.cleanup();window[key]?.notice?.remove();window.__XIAOMU_NATIVE_SKIN_V1__?.cleanup();delete window[key];throw e;}
@@ -232,7 +232,7 @@ async function connect(url,onDisconnect=()=>{}){
  });
  ws.addEventListener('close',()=>{onDisconnect();for(const p of pending.values()){clearTimeout(p.timer);p.reject(Object.assign(Error('Disconnected'),{code:'CDP_DISCONNECTED'}));}pending.clear();});
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>{ws.close();reject(Error('Connection timeout'));},4000);ws.addEventListener('open',()=>{clearTimeout(timer);resolve();},{once:true});ws.addEventListener('error',()=>{clearTimeout(timer);reject(Error('Connection failed'));},{once:true});});
- return {close:()=>ws.close(),call(method,params={}){return new Promise((resolve,reject)=>{const id=++serial;const timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout'));},10000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});}};
+ return {get open(){return ws.readyState===WebSocket.OPEN;},close:()=>ws.close(),call(method,params={}){return new Promise((resolve,reject)=>{const id=++serial;const timer=setTimeout(()=>{pending.delete(id);reject(Error('CDP timeout'));},10000);pending.set(id,{resolve,reject,timer});ws.send(JSON.stringify({id,method,params}));});}};
 }
 async function evaluate(client,expression){const r=await client.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Object.assign(Error('Renderer check failed'),{code:'RENDERER_CHECK_FAILED'});return r.result.value;}
 // Keep the regular predicate and the startup observation on the same selectors.
@@ -276,6 +276,12 @@ function hasOwnedSkin(document,window,token){try{
   !!owned.style?.isConnected&&document.getElementById('xiaomu-native-style-v1')===owned.style&&document.head.contains(owned.style);
 }catch{return false;}}
 function managedEligibility(token){return '(('+hasOwnedSkin.toString()+')(document,window,'+JSON.stringify(token)+')||('+eligible+'))';}
+const ownedExpression=token=>`window[${JSON.stringify(marker)}]?.token===${JSON.stringify(token)}`;
+const activeExpression=`document.documentElement?.getAttribute?.('data-xiaomu-native-skin')==='v1'`;
+function managedStatus(token){return `(() => {
+ const owned=${ownedExpression(token)};
+ return {ready:${managedEligibility(token)},owned,active:owned&&${activeExpression},installed:owned&&!!window.__XIAOMU_NATIVE_SKIN_V1__};
+})()`;}
 function verifyIdentity(root,identity,compatibility){
  const verifier=path.join(root,'owner-check.exe');
   const archiveInfo=fs.statSync(path.join(path.dirname(identity.executable),'resources','app.asar'),{bigint:true});
@@ -306,10 +312,31 @@ async function run(){
  const {installGuardianCompatibility}=require(guardianPath);const guardianSource='('+installGuardianCompatibility.toString()+')(window,'+JSON.stringify(compatibility.packageVersion)+')';
  const captionPath=path.join(root,'caption-contrast.cjs');
  const {installCaptionContrast}=require(captionPath);const captionSource='('+installCaptionContrast.toString()+')(window)';
- const token=randomUUID();const clients=new Map();let failed=false;let stopReason='stopped';
+ const token=randomUUID(),probe=managedStatus(token),cleanup=cleanupExpression(token);
+ const pages=new Map();let failed=false,ownerExited=false;let stopReason='stopped';
  const openingGate=createOpeningGate({root,identity});
  const openingDiagnostics={initialCheck:null,grant:'not-requested',injectionCheck:null,playerAtApply:null};
  const gate=createIdentityGate({identity,verify:()=>startupTiming.sync('identity',()=>verifyIdentity(root,identity,compatibility))});
+ async function fetchTargetRows(){
+  const response=await fetch('http://127.0.0.1:9335/json/list',{redirect:'error',signal:AbortSignal.timeout(4000)});
+  if(!response.ok)throw Object.assign(Error('Endpoint HTTP failure'),{code:'ENDPOINT_HTTP'});
+  const rows=await response.json();if(!Array.isArray(rows))throw Object.assign(Error('Endpoint format failure'),{code:'ENDPOINT_FORMAT'});
+  return rows;
+ }
+ async function attach(target,page){
+  if(!page.client?.open){
+   if(page.client)gate.invalidate();
+   gate();
+   page.client=await startupTiming.timeAsync('connect',()=>connect(target.webSocketDebuggerUrl,gate.invalidate));
+  }
+  return page.client;
+ }
+ async function restore(page){
+  const restored=await startupTiming.timeAsync('cleanup',()=>evaluate(page.client,cleanup));
+  if(typeof restored!=='boolean')throw Error('Invalid cleanup result');
+  page.needsCleanup=false;
+  return restored;
+ }
  const health={recoveryCount:0,lastFailure:null,lastRecoveredAtUtc:null};
  const record=sessionLog.record;
  const status=(state,extra={})=>{
@@ -321,64 +348,87 @@ async function run(){
   status('connecting');
   while(!fs.existsSync(path.join(root,'stop.flag'))){
    let retrying=false;
-   const targets=await waitForTargets({gate,fetchTargets:()=>startupTiming.timeAsync('target-list',async()=>{
-    const response=await fetch('http://127.0.0.1:9335/json/list',{redirect:'error',signal:AbortSignal.timeout(4000)});
-    if(!response.ok)throw Object.assign(Error('Endpoint HTTP failure'),{code:'ENDPOINT_HTTP'});
-    const rows=await response.json();if(!Array.isArray(rows))throw Object.assign(Error('Endpoint format failure'),{code:'ENDPOINT_FORMAT'});
-    return rows.filter(validTarget);
-   }),sleep:ms=>startupTiming.timeAsync('loop-sleep',()=>new Promise(r=>setTimeout(r,ms))),stopped:()=>fs.existsSync(path.join(root,'stop.flag')),onRetry:details=>{
+   const rows=await waitForTargets({gate,fetchTargets:()=>startupTiming.timeAsync('target-list',fetchTargetRows),sleep:ms=>startupTiming.timeAsync('loop-sleep',()=>new Promise(r=>setTimeout(r,ms))),stopped:()=>fs.existsSync(path.join(root,'stop.flag')),onRetry:details=>{
     retrying=true;health.lastFailure={atUtc:new Date().toISOString(),stage:details.stage,code:details.code};
     if(details.attempt===1)record('retrying',details);
     status('retrying-'+details.stage,details);
    },getEndpointDelay:attempt=>startupDelay({kind:'endpoint',attempt,elapsedMs:Date.now()-controllerStartedAtMs,firstApplied})});
-   if(targets===null)break;
-   if(targets.length)startupTiming.mark('firstTargetsMs');
+   if(rows===null)break;
+   const targets=new Map(rows.filter(validTarget).map(target=>[target.id,target]));
+   if(targets.size)startupTiming.mark('firstTargetsMs');
    if(retrying){health.recoveryCount++;health.lastRecoveredAtUtc=new Date().toISOString();record('reconnected',{recoveryCount:health.recoveryCount});}
-   const present=new Set(targets.map(t=>t.id));
-   for(const [id,c] of clients)if(!present.has(id)){c.close();clients.delete(id);}
-   let activePages=0;let conflicts=0;
-   for(const target of targets){
+   const present=new Set(rows.map(row=>row?.id));
+   for(const [id,page] of pages){
+    const target=targets.get(id);
+    if(page.client&&target?.webSocketDebuggerUrl!==page.target?.webSocketDebuggerUrl){gate.invalidate();page.client.close();page.client=null;}
+    page.target=target;
+    if(!present.has(id)||(!target&&!page.needsCleanup))pages.delete(id);
+   }
+   let activePages=0;let conflicts=0;let installed=false;
+   for(const target of targets.values()){
     if(fs.existsSync(path.join(root,'stop.flag')))break;
-    let c=clients.get(target.id);if(!c){try{gate();c=await startupTiming.timeAsync('connect',()=>connect(target.webSocketDebuggerUrl,gate.invalidate));clients.set(target.id,c);}catch(error){gate.invalidate();startupTiming.targetFailure('connect',error);record('target-failed',{stage:'connect',code:failureCode(error)});continue;}}
-    let phase='eligibility';
+    let page=pages.get(target.id);
+    if(!page){page={target,client:null,needsCleanup:false};pages.set(target.id,page);}
+    let phase='connect';
     try{
-     const readiness=await startupTiming.timeAsync(phase,()=>evaluate(c,firstApplied?managedEligibility(token):workspaceProbe));
-     const ready=firstApplied?readiness:startupTiming.observeWorkspace(readiness);
-     if(ready){
-      startupTiming.mark('firstEligibleMs');phase='ownership';
-      const owned=await startupTiming.timeAsync(phase,()=>evaluate(c,`window[${JSON.stringify(marker)}]?.token===${JSON.stringify(token)}`));
-      if(owned){if(await startupTiming.timeAsync(phase,()=>evaluate(c,`document.documentElement.getAttribute('data-xiaomu-native-skin')==='v1'`))){activePages++;startupTiming.mark('firstApplyCompletedMs');}}
-      else{
-       if(fs.existsSync(path.join(root,'stop.flag')))break;
-       let opening=null;
-       if(!firstApplied&&openingGate.pending()){
-        phase='opening';
-        let initialCheck='check-unavailable', ordinaryWorkspace=false;
-        try{
-         const report=await startupTiming.timeAsync(phase,()=>evaluate(c,openingForegroundProbe));
-         ordinaryWorkspace=openingReadinessDecision(report);
-         if(ordinaryWorkspace!==undefined)initialCheck=report;
-        }catch(error){startupTiming.targetFailure(phase,error);record('opening-check-failed',{code:failureCode(error)});}
-        opening=openingGate.claim(ordinaryWorkspace);
-        openingDiagnostics.initialCheck=initialCheck;
-        openingDiagnostics.grant=opening?'issued':ordinaryWorkspace===undefined?'not-requested':'not-issued';
+     const c=await attach(target,page);
+     let ready,owned=false,active=false,hasRuntime=false;
+     phase='eligibility';
+     if(firstApplied||page.needsCleanup){
+      ({ready,owned,active,installed:hasRuntime}=await evaluate(c,probe));
+     }else{
+      const readiness=await startupTiming.timeAsync(phase,()=>evaluate(c,workspaceProbe));
+      ready=startupTiming.observeWorkspace(readiness);
+      if(ready){
+       startupTiming.mark('firstEligibleMs');phase='ownership';
+       owned=await startupTiming.timeAsync(phase,()=>evaluate(c,ownedExpression(token)));
+       if(owned){
+        ({active,installed:hasRuntime}=await startupTiming.timeAsync(phase,()=>evaluate(c,`({active:${activeExpression},installed:!!window.__XIAOMU_NATIVE_SKIN_V1__})`)));
        }
-       phase='apply';startupTiming.mark('firstApplyStartedMs');
-       let result;
-       try{result=await startupTiming.timeAsync(phase,()=>evaluate(c,applyExpression(bundle,token,compatibility.capabilities,guardianSource,captionSource,opening)));}
-       catch(error){if(opening)openingDiagnostics.injectionCheck='apply-unavailable';throw error;}
-       if(opening){
-        const report=result.openingDiagnostics;
-        openingDiagnostics.injectionCheck=openingCheckCodes.includes(report?.injectionCheck)?report.injectionCheck:'apply-unavailable';
-        openingDiagnostics.playerAtApply=summarizeOpeningPlayer(report?.playerAtApply);
-       }
-       if(result.owned&&result.active){activePages++;startupTiming.mark('firstApplyCompletedMs');}if(result.conflict)conflicts++;
       }
      }
-     else{phase='cleanup';await startupTiming.timeAsync(phase,()=>evaluate(c,cleanupExpression(token)));}
-    }catch(error){gate.invalidate();startupTiming.targetFailure(phase,error);record('target-failed',{stage:phase,code:failureCode(error)});c.close();clients.delete(target.id);}
+     if(owned)page.needsCleanup=true;
+     if(page.needsCleanup&&(!ready||!owned)){phase='cleanup';await restore(page);}
+     if(!ready)continue;
+     if(owned){
+      if(hasRuntime){installed=true;startupTiming.mark('firstApplyCompletedMs');}
+      if(active)activePages++;
+      continue;
+     }
+     if(fs.existsSync(path.join(root,'stop.flag')))break;
+     let opening=null;
+     if(!firstApplied&&openingGate.pending()){
+      phase='opening';
+      let initialCheck='check-unavailable', ordinaryWorkspace=false;
+      try{
+       const report=await startupTiming.timeAsync(phase,()=>evaluate(c,openingForegroundProbe));
+       ordinaryWorkspace=openingReadinessDecision(report);
+       if(ordinaryWorkspace!==undefined)initialCheck=report;
+      }catch(error){startupTiming.targetFailure(phase,error);record('opening-check-failed',{code:failureCode(error)});}
+      opening=openingGate.claim(ordinaryWorkspace);
+      openingDiagnostics.initialCheck=initialCheck;
+      openingDiagnostics.grant=opening?'issued':ordinaryWorkspace===undefined?'not-requested':'not-issued';
+     }
+     phase='apply';startupTiming.mark('firstApplyStartedMs');
+     // The renderer can install the skin even when the reply never arrives.
+     page.needsCleanup=true;
+     let result;
+     try{result=await startupTiming.timeAsync(phase,()=>evaluate(c,applyExpression(bundle,token,compatibility.capabilities,guardianSource,captionSource,opening)));}
+     catch(error){if(opening)openingDiagnostics.injectionCheck='apply-unavailable';throw error;}
+     if(result.owned===false)page.needsCleanup=false;
+     if(opening){
+      const report=result.openingDiagnostics;
+      openingDiagnostics.injectionCheck=openingCheckCodes.includes(report?.injectionCheck)?report.injectionCheck:'apply-unavailable';
+      openingDiagnostics.playerAtApply=summarizeOpeningPlayer(report?.playerAtApply);
+     }
+     if(result.owned&&result.active){
+      installed=true;startupTiming.mark('firstApplyCompletedMs');
+      if(result.painted)activePages++;
+     }
+     if(result.conflict)conflicts++;
+    }catch(error){gate.invalidate();startupTiming.targetFailure(phase,error);record('target-failed',{stage:phase,code:failureCode(error)});page.client?.close();page.client=null;}
    }
-   if(activePages&&!firstApplied){
+   if(installed&&!firstApplied){
     firstApplied=true;const launch=Date.parse(identity.launchRequestedAtUtc||'');
     if(openingDiagnostics.initialCheck===null)openingDiagnostics.initialCheck=identity.openingEligible===true?'launch-window-unavailable':'not-cold-start';
     pendingStartupSample={atUtc:new Date().toISOString(),controllerToFirstApplyMs:Date.now()-controllerStartedAtMs,launchToFirstApplyMs:Number.isFinite(launch)?Date.now()-launch:null,packageVersion:compatibility.packageVersion,metric:'skin injection completed; visual first-paint acceptance is separate',...startupTiming.stop(),openingDiagnostics};
@@ -388,11 +438,32 @@ async function run(){
    status(activePages?'active':'waiting-for-native-workspace',{activePages,conflicts,version:manifest.version,packageVersion:compatibility.packageVersion,compatibility:compatibility.mode,disabled:compatibility.disabled});
    await startupTiming.timeAsync('loop-sleep',()=>new Promise(r=>setTimeout(r,startupDelay({kind:'poll',elapsedMs:Date.now()-controllerStartedAtMs,firstApplied,activePages}))));
   }
- }catch(e){failed=true;stopReason='session-error-'+failureCode(e);record('stopped',{reason:stopReason});reportError('session',e);}
+ }catch(e){
+  // Signal 0 only queries process existence; it never terminates the owner.
+  try{process.kill(identity.pid,0);}catch(probeError){ownerExited=probeError.code==='ESRCH';}
+  failed=!ownerExited;if(failed)process.exitCode=1;
+  stopReason=ownerExited?'codex-exited':'session-error-'+failureCode(e);
+  record('stopped',{reason:stopReason,code:failureCode(e)});if(failed)reportError('session',e);
+ }
  finally{
   let restored=0;
-  try{gate();for(const c of clients.values())try{if(await evaluate(c,cleanupExpression(token)))restored++;}catch(error){record('cleanup-failed',{code:failureCode(error)});}}catch(error){record('cleanup-identity-failed',{code:failureCode(error)});reportError('cleanup-identity',error);}
-  for(const c of clients.values())c.close();status(failed?stopReason:'disabled',{restoredPages:restored});
+  if(!ownerExited){
+   for(const page of pages.values()){
+    if(!page.needsCleanup||!page.target)continue;
+    if(!page.client?.open)gate.invalidate();
+    try{gate();}catch(error){record('cleanup-identity-failed',{code:failureCode(error)});reportError('cleanup-identity',error);break;}
+    try{
+     if(!page.client?.open){
+      const target=(await fetchTargetRows()).find(row=>validTarget(row)&&row.id===page.target.id&&row.webSocketDebuggerUrl===page.target.webSocketDebuggerUrl);
+      if(!target)continue;
+      await attach(target,page);
+     }
+     if(await restore(page))restored++;
+    }
+    catch(error){gate.invalidate();record('cleanup-failed',{code:failureCode(error)});}
+   }
+  }
+  for(const page of pages.values())page.client?.close();status(failed?stopReason:'disabled',{restoredPages:restored});
  }
 }
 module.exports={validTarget,applyExpression,cleanupExpression,verifyIdentity,createIdentityGate,waitForTargets,createOpeningGate,openingTargetExpression,openingTargetProbe,openingForegroundProbe,openingReadinessDecision,createStartupTiming,startupDelay,eligible,workspaceProbe,managedEligibility,writeSessionMetadata,createSessionLog};

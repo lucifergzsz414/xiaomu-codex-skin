@@ -43,6 +43,8 @@
   let focusAmbiguous = false;
   let scrollMain = null;
   let scrollTimer = 0;
+  let wakeTimer = 0;
+  let startupUntil = performance.now() + 3000;
   let paletteTransitionUntil = 0;
   const capabilities = window.__XIAOMU_INSTALLED_SESSION_V1__?.capabilities || {};
   function optionalSkin(feature, factory) {
@@ -286,8 +288,10 @@
   function sync() {
     frame = 0;
     if (stopped) return;
+    window.clearTimeout(wakeTimer);
+    wakeTimer = 0;
     // The first candidate supports light appearance only. Preserve stock dark UI.
-    if (document.documentElement.matches('.dark,[data-theme="dark"],[data-color-mode="dark"]') || getComputedStyle(document.documentElement).colorScheme === 'dark') { clear(); return; }
+    if (document.documentElement.matches('.dark,[data-theme="dark"],[data-color-mode="dark"]') || getComputedStyle(document.documentElement).colorScheme === 'dark') { startupUntil = 0; paletteTransitionUntil = 0; clear(); return; }
     const openMenu = contextMenuSkin.hasOpenMenu();
     // Radix can hide only the composer while leaving its main in layout.
     // Keep the already recognized workspace intact until its owned menu closes.
@@ -334,11 +338,12 @@
     // A recognized app shell can briefly have no main during React navigation.
     // Keep only its palette for a bounded gap; never admit a new foreign page.
     let keepTransitionPalette = false;
+    if (active || dot) startupUntil = 0;
     if (active) paletteTransitionUntil = 0;
     else if (window.__XIAOMU_INSTALLED_SESSION_V1__ && document.documentElement.getAttribute(rootAttr) === 'v1'
       && [...document.querySelectorAll('aside.app-shell-left-panel')].filter(visible).length === 1) {
       if (!paletteTransitionUntil) paletteTransitionUntil = performance.now() + 750;
-      if (performance.now() < paletteTransitionUntil) { keepTransitionPalette = true; schedule(); }
+      if (performance.now() < paletteTransitionUntil) { keepTransitionPalette = true; wakeAfter(paletteTransitionUntil - performance.now()); }
     }
     // The native decorative logo intentionally has aria-hidden=true. Its
     // accessibility flag is not a layout visibility flag; still reject hidden
@@ -378,7 +383,15 @@
     // between removal and reapplication can expose the original custom theme.
     const keepPalette = (!!active || !!dot || keepTransitionPalette) && document.documentElement.getAttribute(rootAttr) === 'v1';
     clear(keepPalette);
-    if ((!active && !dot) || (document.documentElement.hasAttribute(rootAttr) && !keepPalette)) return;
+    if (!active && !dot) {
+      // The installed shell can precede the composer's first visible layout.
+      // Retry that initial native workspace briefly without observing style.
+      const mains = startupUntil > performance.now() && window.__XIAOMU_INSTALLED_SESSION_V1__ ? [...document.querySelectorAll(mainSelector)] : [];
+      if (mains.some(main => main.querySelectorAll(composerSelector).length > 0) && document.querySelectorAll('aside.app-shell-left-panel').length > 0) wakeAfter(Math.min(250, startupUntil - performance.now()));
+      else startupUntil = 0;
+      return;
+    }
+    if (document.documentElement.hasAttribute(rootAttr) && !keepPalette) return;
     if (!keepPalette) {
       preserveSemanticColors();
       document.documentElement.setAttribute(rootAttr, 'v1');
@@ -404,6 +417,7 @@
       if (owned.get(homeLayout)==='home-layout') addHomeModules(homeAnchor,homeLayout,homeComposer);
     }
   }
+  function wakeAfter(delay) { wakeTimer = window.setTimeout(() => { wakeTimer = 0; schedule(); }, delay); }
   function schedule() { if (!stopped && !frame) frame = requestAnimationFrame(sync); }
   function inputFocus(node) {
     if (!node) return false;
@@ -411,7 +425,8 @@
     return owned.get(node.closest(composerSelector)) === 'composer';
   }
   function onFocus(event) {
-    if (!focusAmbiguous && inputFocus(event.target) && (!event.relatedTarget || inputFocus(event.relatedTarget))) return;
+    const composer = event.target?.closest(composerSelector);
+    if (!focusAmbiguous && owned.get(composer) === 'composer' && inputFocus(event.target) && (!event.relatedTarget || inputFocus(event.relatedTarget))) return;
     schedule();
   }
   function onScroll() {
@@ -454,6 +469,8 @@
       cancelAnimationFrame(frame);
       window.clearTimeout(scrollTimer);
       scrollTimer = 0;
+      window.clearTimeout(wakeTimer);
+      wakeTimer = 0;
       document.removeEventListener('focusin', onFocus);
       document.removeEventListener('focusout', onFocus);
       window.removeEventListener('resize', schedule);
@@ -470,6 +487,7 @@
     });
   } catch {
     // The optional film must never prevent the real application or skin loading.
+    config.openingVideo = null;
     openingPlayer = {dispose(){},inspect(){return {mounted:false,state:'skipped',reason:'initialization-failed'};}};
   }
   sync();

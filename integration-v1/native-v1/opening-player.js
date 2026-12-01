@@ -2,6 +2,7 @@
 function createOpeningPlayer(context, onStateChange = () => {}) {
   const guardKey = '__XIAOMU_OPENING_SEEN_V1__';
   let overlay = null, video = null, skip = null;
+  let openingSource = null;
   let state = 'skipped', reason = 'not-eligible', finished = false;
   let deadline = 0, stallTimer = 0, attempt = 0, movedFocus = false;
   let previousFocus = null, reducedMotion = null;
@@ -16,7 +17,16 @@ function createOpeningPlayer(context, onStateChange = () => {}) {
     inspect: () => ({ mounted: !!overlay?.isConnected, state, reason, ...(hostKey ? {hostKey} : {}) }),
     dispose: () => finish('cleanup'),
   };
-  function skipBeforeMount(why) { finished = true; state = 'skipped'; reason = why; return api; }
+  function releaseOpeningSource() {
+    openingSource = null;
+    config.openingVideo = null;
+  }
+  function skipBeforeMount(why) {
+    finished = true;
+    state = 'skipped'; reason = why;
+    releaseOpeningSource();
+    return api;
+  }
   function listen(target, name, handler, options, group = listeners) {
     target.addEventListener(name, handler, options);
     group.push(() => target.removeEventListener(name, handler, options));
@@ -31,6 +41,7 @@ function createOpeningPlayer(context, onStateChange = () => {}) {
     if (finished) return;
     finished = true; attempt++;
     state = 'finished'; reason = why;
+    releaseOpeningSource();
     clearTimeout(deadline); clearTimeout(stallTimer);
     stopWaitingForForeground();
     for (const remove of listeners.splice(0)) remove();
@@ -123,7 +134,9 @@ function createOpeningPlayer(context, onStateChange = () => {}) {
     if (window[guardKey].has(hostKey)) return skipBeforeMount('already-consumed');
     window[guardKey].add(hostKey);
   } catch { return skipBeforeMount('guard-unavailable'); }
-  if (typeof config.openingVideo !== 'string' || !config.openingVideo.startsWith('data:video/mp4;base64,')) {
+  // Keep this grant's source available while a duplicate grant may skip.
+  openingSource = config.openingVideo;
+  if (typeof openingSource !== 'string' || !openingSource.startsWith('data:video/mp4;base64,')) {
     return skipBeforeMount('missing-media');
   }
   if (!document.body) return skipBeforeMount('missing-body');
@@ -201,7 +214,8 @@ function createOpeningPlayer(context, onStateChange = () => {}) {
       try { skip.focus({preventScroll:true}); movedFocus = document.activeElement === skip; } catch {}
     }
     deadline = setTimeout(() => finish('timeout'), 7000);
-    video.src = config.openingVideo;
+    video.src = openingSource;
+    openingSource = null;
     const playingVideo = video, currentAttempt = ++attempt;
     try {
       Promise.resolve(playingVideo.play()).then(() => {

@@ -8,9 +8,10 @@ test('initial workspace polling keeps 120ms cadence then stays responsive until 
  for(const elapsedMs of [15000,25307,59999])assert.equal(startupDelay({kind:'poll',elapsedMs}),500);
  for(const elapsedMs of [60000,90000])assert.equal(startupDelay({kind:'poll',elapsedMs}),1500);
 });
-test('a completed first apply permanently restores normal polling even when no page is active',()=>{
+test('an active page uses the healthy cadence and a completed first apply ends startup polling',()=>{
  for(const elapsedMs of [0,14999,15000,59999])assert.equal(startupDelay({kind:'poll',elapsedMs,firstApplied:true,activePages:0}),1500);
- assert.equal(startupDelay({kind:'poll',elapsedMs:5000,activePages:1}),1500);
+ assert.equal(startupDelay({kind:'poll',elapsedMs:5000,activePages:1}),3000);
+ assert.equal(startupDelay({kind:'poll',elapsedMs:90000,firstApplied:true,activePages:1}),3000);
 });
 test('initial endpoint retries use a bounded shorter backoff',()=>{
  assert.deepEqual([1,2,3,4,1000000].map(attempt=>startupDelay({kind:'endpoint',attempt,elapsedMs:25307})),[500,1000,1500,1500,1500]);

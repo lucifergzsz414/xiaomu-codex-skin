@@ -7,24 +7,27 @@ test('dot message markdown never receives transcript portraits',()=>{assert.deep
 test('user markdown never receives assistant decorations',()=>{assert.deepEqual(select([node({user:true})]),[]);});
 test('only outermost normal assistant markdown receives a portrait',()=>{const outer=node();assert.deepEqual(select([outer,node({nested:true})]),[outer]);});
 
-test('a long transcript stops visibility reads once eight eligible replies are selected',()=>{
- const replies=Array.from({length:1000},()=>node());let reads=0;
- const selected=select(replies,n=>{reads++;return n.shown;});
- assert.deepEqual(selected,replies.slice(0,8));
+test('at the bottom of a long transcript only the last eight replies require layout reads',()=>{
+ let reads=0;
+ const replies=Array.from({length:208},(_,i)=>Object.assign(node(),{
+  getBoundingClientRect(){reads++;return {bottom:(i-199)*20};},
+ }));
+ const selected=select(replies,n=>n.getBoundingClientRect().bottom>0);
+ assert.deepEqual(selected,replies.slice(-8));
  assert.equal(reads,8);
 });
 
 test('hidden replies are skipped without scanning beyond the eighth visible reply',()=>{
- const replies=Array.from({length:1000},(_,i)=>node({shown:i>=100}));let reads=0;
+ const replies=Array.from({length:1000},(_,i)=>node({shown:i<900}));let reads=0;
  const selected=select(replies,n=>{reads++;return n.shown;});
- assert.deepEqual(selected,replies.slice(100,108));
+ assert.deepEqual(selected,replies.slice(892,900));
  assert.equal(reads,108);
 });
 
 test('the limit counts only eligible outermost assistant replies and needs no message ids',()=>{
  const eligible=Array.from({length:10},()=>node());
- const replies=[node({user:true}),node({dot:true}),node({nested:true}),node({shown:false}),...eligible];
- assert.deepEqual(select(replies,n=>n.shown),eligible.slice(0,8));
+ const replies=[...eligible,node({user:true}),node({dot:true}),node({nested:true}),node({shown:false})];
+ assert.deepEqual(select(replies,n=>n.shown),eligible.slice(-8));
  assert.equal(new Set(select(replies,n=>n.shown)).size,8);
 });
 

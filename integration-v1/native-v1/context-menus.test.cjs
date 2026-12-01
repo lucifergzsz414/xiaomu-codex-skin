@@ -58,6 +58,19 @@ test('five empty menu layouts probe a stable seed once, then perform no Fiber tr
  assert.equal(f.skin.inspect().styled,1);assert.equal(f.skin.hasOpenMenu(),true);f.skin.clear();
 });
 
+test('closed menu records resolve their current Fiber once per sync and remain reversible',()=>{
+ const f=setup({legacy:null,variants:registry.profiles});f.skin.sync();
+ f.open();f.flushFrames();f.menus.push(f.host);f.skin.sync();
+ f.menu.memoizedState.next.memoizedState=null;f.menus.length=0;f.skin.sync();
+ const before=f.fiberReads;
+ for(let round=0;round<100;round++){assert.equal(f.skin.hasOpenMenu(),false);f.skin.sync();}
+ const repeated=f.fiberReads-before;
+ console.log(JSON.stringify({metric:'closed-menu-parent-reads',rounds:100,repeated}));
+ assert.equal(repeated,200);
+ assert.equal(f.open().prevented,undefined);f.menu.memoizedState.next.memoizedState='dropdown';assert.equal(f.skin.hasOpenMenu(),true);
+ f.skin.clear();assert.equal(f.menu.memoizedProps.disableNative,undefined);
+});
+
 test('a replacement seed or attached host Fiber is probed again without caching unmounted attachments',()=>{
  const f=setup({legacy:null,variants:registry.profiles}),attachment=f.host.__reactFiberFixture;
  f.host.__reactFiberFixture=null;f.skin.sync();assert.equal(f.skin.inspect().ready,false);

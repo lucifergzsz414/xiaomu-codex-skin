@@ -2,30 +2,59 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'sidebar.js'),'utf8');
 
-function fixture(){
- const images=[];let visibilityReads=0,boxReads=0;
+function fixture({label='Home',inRail=true}={}){
+ const images=[];let visibilityReads=0,boxReads=0,svgLookups=0,textReads=0;
+ const control={
+  shown:true,querySelectorAll(){svgLookups++;return [icon];},getAttribute:()=>null,
+  get textContent(){textReads++;return label;},
+  contains(node){return node.control===this;},
+ };
  function svg(){
   const attrs=new Map();
-  return {attrs,isConnected:true,closest:()=>null,hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key),getBoundingClientRect(){boxReads++;return {width:20,height:20};},after(image){images.push(image);}};
+  return {attrs,control,isConnected:true,closest:()=>null,hasAttribute:key=>attrs.has(key),getAttribute:key=>attrs.get(key),setAttribute:(key,value)=>attrs.set(key,value),removeAttribute:key=>attrs.delete(key),getBoundingClientRect(){boxReads++;return {width:20,height:20};},after(image){image.control=this.control;images.push(image);}};
  }
  let icon=svg();
- const control={shown:true,querySelectorAll:()=>[icon],getAttribute:()=>null,textContent:'Home'};
- const rail={querySelector:selector=>selector.includes('builtin:home')?control:null};
+ const rail={querySelector:selector=>inRail&&selector.includes('builtin:home')?control:null};
  const sidebar={shown:true,querySelector:selector=>selector==='nav[data-app-navigation-rail]'?rail:null,querySelectorAll:selector=>selector==='button'?[control]:[]};
  const context=vm.createContext({
   visible:node=>{visibilityReads++;return node.shown!==false;},
-  config:{icons:{'i-leaf':'leaf-image'}},
+  config:{icons:{'i-leaf':'leaf-image','i-new-chat':'new-chat-image'}},
   element:()=>({isConnected:true,setAttribute(){},remove(){this.isConnected=false;}}),
   document:{querySelectorAll:()=>[]},pageSkin:{identifySettings:()=>null},
  });
  vm.runInContext(source+';globalThis.skin=createSidebarSkin()',context);
- return {skin:context.skin,control,sidebar,images,get icon(){return icon;},replaceIcon(){const old=icon;old.isConnected=false;icon=svg();return old;},get visibilityReads(){return visibilityReads;},get boxReads(){return boxReads;}};
+ return {
+  skin:context.skin,control,sidebar,images,get icon(){return icon;},
+  replaceIcon(){const old=icon;old.isConnected=false;old.control=null;icon=svg();return old;},
+  get visibilityReads(){return visibilityReads;},get boxReads(){return boxReads;},
+  get svgLookups(){return svgLookups;},get textReads(){return textReads;},
+ };
 }
 
-test('an already decorated control does not repeat visibility or layout reads',()=>{
+test('an already decorated control does not repeat SVG searches, visibility or layout reads',()=>{
  const f=fixture();f.skin.decorate(f.control,'i-leaf');
  for(let i=0;i<100;i++)f.skin.decorate(f.control,'i-leaf');
- assert.equal(f.images.length,1);assert.equal(f.visibilityReads,1);assert.equal(f.boxReads,1);
+ assert.equal(f.images.length,1);assert.equal(f.visibilityReads,1);assert.equal(f.boxReads,1);assert.equal(f.svgLookups,1);
+});
+
+test('repeated sync does not reread the text of an already decorated button',()=>{
+ const f=fixture({label:'New chat',inRail:false});
+ for(let i=0;i<100;i++)f.skin.sync(f.sidebar);
+ assert.equal(f.images.length,1);assert.equal(f.textReads,1);assert.equal(f.svgLookups,1);assert.equal(f.boxReads,1);
+});
+
+test('a connected replacement moved outside its button or a lost SVG mark triggers repair',()=>{
+ for(const invalidate of [
+  f=>{f.images[0].control={};},
+  f=>{f.icon.removeAttribute('data-xiaomu-native-original-icon');},
+ ]){
+  const f=fixture({label:'New chat',inRail:false});f.skin.sync(f.sidebar);
+  invalidate(f);f.skin.sync(f.sidebar);f.skin.sync(f.sidebar);
+  assert.equal(f.images.length,2);assert.equal(f.images[0].isConnected,false);
+  assert.equal(f.control.contains(f.images[1]),true);
+  assert.equal(f.icon.getAttribute('data-xiaomu-native-original-icon'),'i-new-chat');
+  assert.equal(f.textReads,2);assert.equal(f.svgLookups,2);
+ }
 });
 
 test('hidden controls remain eligible for decoration when shown later',()=>{

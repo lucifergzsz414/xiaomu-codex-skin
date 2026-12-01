@@ -234,7 +234,7 @@ function createContextMenuSkin(options={}) {
       const image=element('img');image.src=config.portrait;image.alt='';image.draggable=false;header.append(image,element('span','若叶睦'));
       node.setAttribute('data-xiaomu-native-menu','v1');node.prepend(header);marks.set(node,header);
     }
-    for(const [props,record]of records)if(!current(record.fiber)||!hostNode(current(record.fiber))){restore(record);records.delete(props);}
+    for(const [props,record]of records){const fiber=current(record.fiber);if(!fiber||!hostNode(fiber)){restore(record);records.delete(props);}}
   }
   function hasOpenMenu(menus){
     if(stopped)return false;
