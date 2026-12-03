@@ -1,18 +1,18 @@
 name: 小睦皮肤问题反馈
-description: 反馈小睦 Codex 1.0.6 的安装、更新、外观和操作问题。
+description: 反馈小睦 Codex 1.0.7 的安装、更新、外观和操作问题。
 title: "[反馈] "
 body:
   - type: markdown
     attributes:
       value: |
-        当前正式版为 [1.0.6](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/tag/v1.0.6)，适配 Microsoft Store Codex **26.1120.6357.0**。
+        当前正式版为 [1.0.7](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/tag/v1.0.7)，已在 Microsoft Store Codex **26.1123.13983.0** 确认皮肤正常加载。
         请写实际发生的情况，截图先遮住私人内容。不知道的版本可以填“不确定”。
   - type: input
     id: skin-version
     attributes:
       label: 皮肤版本
       description: 以下载包或使用说明中的版本为准。
-      placeholder: 例如 1.0.6
+      placeholder: 例如 1.0.7
     validations:
       required: true
   - type: textarea

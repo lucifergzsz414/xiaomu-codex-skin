@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "candidateId": "20261203-13983-v1.0.7",
+  "validatedCodexVersion": "26.1123.13983.0",
+  "runtimeSourceCommit": "5464c4269b92f18e48994604547567e7c1720fd2",
+  "skinSHA256": "21c968312d962077a5a7b050beafe1c855191730ae3806697873ffb118a2c4ed",
+  "engineSHA256": "9a8d3605255a8b8784d023b3b4a2f99dd78b71d01e495c1d0e884aa85637cda9",
+  "acceptance": {
+    "independentCleanWindowsVerified": false,
+    "standalonePackageColdStartVerified": false,
+    "installedHotUpdateVerified": false,
+    "liveCompatibilityVerified": true,
+    "realSearchAndMenuInteractionsVerified": false,
+    "realSearchInteractionsVerified": false,
+    "searchScopeMemoryUserConfirmed": false,
+    "realContextMenuInteractionsVerified": false,
+    "installedOpeningUserConfirmed": false,
+    "terminalVisualVerified": false,
+    "repositoryAccessApprovalVisualVerified": false,
+    "repositoryAccessApprovalActionVerified": false,
+    "commandExecutionApprovalVerified": false,
+    "fileDiffVerified": false
+  },
+  "localAcceptance": {
+    "scope": "User confirmed the skin after a normal launch on the local Windows installation. The candidate renderer, engine and manager matched the installed bytes.",
+    "compatibility": "Codex 26.1123.13983.0 reported active with all six feature groups available and no session recovery or failure. Codex 26.1123.12889.0 passed read-only inspection of 101 packaged renderer resources.",
+    "startupUtc": "2026-12-03T08:34:14.434Z",
+    "statusUtc": "2026-12-03T08:39:11.607Z",
+    "features": {
+      "core": true,
+      "sidebar": true,
+      "pages": true,
+      "panels": true,
+      "overlays": true,
+      "contextMenus": true
+    }
+  },
+  "syntheticSurfaceAcceptance": {
+    "scope": "Unchanged 1.0.6 renderer, previously tested offline in Edge with synthetic transcripts. Measurements run from transcript replacement to first paint of the new visible reply.",
+    "comparison": "Previous local renderer 671a825ac5ecb90b0d5b996e2a4a12a9238b6fedc6f8cbe8566c19acef8f53ae versus this release renderer.",
+    "plainChat": {
+      "switches": 216,
+      "observation": "No consistent first-paint improvement for the simpler 1000-reply transcript across the tested variants."
+    },
+    "richChat": {
+      "switches": 80,
+      "replies": 1000,
+      "workload": "Paragraphs, lists and syntax-highlighted code. Four balanced blocks.",
+      "pairedMedianFirstPaintChangeMs": {
+        "mainReplaced": -4.75,
+        "mainRetained": -4.05
+      },
+      "observation": "One of the four blocks in each scenario was slower."
+    }
+  },
+  "remaining": [
+    "Cold start from a fresh installation of the final public package.",
+    "Installation and launch by a standard user on an independent Windows 11 machine."
+  ]
+}

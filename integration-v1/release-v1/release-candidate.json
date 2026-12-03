@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "candidateId": "20261203-6357-v1.0.6",
-  "releaseLabel": "1.0.6",
+  "candidateId": "20261203-13983-v1.0.7",
+  "releaseLabel": "1.0.7",
   "releaseChannel": "stable",
-  "runtimeVersion": "1.0.6",
-  "validatedCodexVersion": "26.1120.6357.0",
+  "runtimeVersion": "1.0.7",
+  "validatedCodexVersion": "26.1123.13983.0",
   "skinSHA256": "21c968312d962077a5a7b050beafe1c855191730ae3806697873ffb118a2c4ed",
-  "engineSHA256": "c291d289a9c95c6a6e69e2d89a5b99b014e8962d93db5d1397cd02407000d157",
-  "localAcceptanceSHA256": "d14785c27c2c551bb508938f20ca4b1dfee03667033d84475ef2b01f2e1c65b0",
-  "localAcceptancePath": "qa/results/local-acceptance-6357-20261203.json",
-  "sourceTestCount": 462
+  "engineSHA256": "9a8d3605255a8b8784d023b3b4a2f99dd78b71d01e495c1d0e884aa85637cda9",
+  "localAcceptanceSHA256": "59bc0c890c1df2f040cfe068ba9d6bf7e8048ecd9ea52ae281d3e298bf3c1774",
+  "localAcceptancePath": "qa/results/local-acceptance-13983-20261203.json",
+  "sourceTestCount": 463
 }

@@ -51,7 +51,6 @@ test('engine uses the cached owner gate for socket reconnection without a second
  assert.match(source,/ws\.addEventListener\('close',\(\)=>\{onDisconnect\(\)/);
  assert.doesNotMatch(source,/manifest\.files\[['"](?:skin\.js|guardian-compat\.cjs|caption-contrast\.cjs|owner-check\.exe)['"]\]/);
  assert.match(source,/execFileSync\(verifier,\['verify'/);
- assert.match(source,/fs\.statSync\(path\.join\(path\.dirname\(identity\.executable\),'resources','app\.asar'\)/);
 });
 
 test('identity caching does not relax the loopback-only CDP target boundary',()=>{

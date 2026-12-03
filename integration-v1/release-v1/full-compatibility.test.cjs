@@ -63,8 +63,105 @@ test('ASAR total read budget applies equally to feature-based discovery',()=>{
  area(files,file=>assert.throws(()=>inspectArchive(file,base()),/ASAR asset limit/));
 });
 
-const installed='C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0\\app\\resources\\app.asar';
-test('installed Store Codex 26.1120.6357.0 static capability regression',{skip:!fs.existsSync(installed)},()=>{
- const result=inspectArchive(installed,require('./compatibility-contract.json'));
- assert.equal(result.core,true);assert.equal(result.capabilities.contextMenus,true);assert.equal(result.mode,'compatible');assert.deepEqual(result.disabled,[]);
+// Exercise the PowerShell receipt writer and the Node verifier against the same files.
+test('Store renderer archive selection and receipt validation agree on legacy and split packages',{skip:process.platform!=='win32'},t=>{
+ const contract=require('./compatibility-contract.json');
+ const markers=Object.values(contract.features).flat().map(group=>group[0]).join(' ');
+ area({[entry]:markers},seed=>{
+  const root=path.dirname(seed),resources=path.join(root,'resources');
+  fs.mkdirSync(resources);
+  const app=path.join(resources,'app.asar'),webview=path.join(resources,'webview.asar');
+  const cache=path.join(root,'compatibility.json');
+  fs.copyFileSync(seed,app);
+  for(const file of ['compatibility-contract.json','compatibility.cjs'])fs.copyFileSync(path.join(__dirname,file),path.join(root,file));
+  const quote=value=>"'"+value.replaceAll("'","''")+"'";
+  function manager(command){
+   const script=`$ErrorActionPreference='Stop'
+    $env:PSModulePath=Join-Path $PSHOME 'Modules'
+    $ProgressPreference='SilentlyContinue'
+    $root=${quote(root)}
+    $node=${quote(process.execPath)}
+    $hostArchive=${quote(app)}
+    $compatibilityFile=${quote(cache)}
+    $codex=[pscustomobject]@{PackageFullName='fixture';Version='test'}
+    $exeHash='fixture-hash'
+    $tokens=$null;$errors=$null
+    $ast=[Management.Automation.Language.Parser]::ParseFile(${quote(path.join(__dirname,'manager.ps1'))},[ref]$tokens,[ref]$errors)
+    if($errors.Count){throw 'Manager syntax error'}
+    foreach($name in @('Write-ManagerDiagnostic','Get-RendererArchive','Test-ArchiveIdentity','Test-CompatibilityIdentity','Get-Compatibility')){
+     $definition=$ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $name},$true)
+     . ([scriptblock]::Create($definition.Extent.Text))
+    }
+    ${command} | ConvertTo-Json -Depth 6 -Compress`;
+   const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+   const output=require('node:child_process').execFileSync(shell,['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8',windowsHide:true,timeout:15000,stdio:'pipe'});
+   return JSON.parse(output);
+  }
+  const context={module:{exports:{}},__dirname,require(name){
+   if(name==='node:child_process')return {execFileSync(file){assert.equal(file,path.join(root,'owner-check.exe'));return 'verified';}};
+   return require(name);
+  }};
+  require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'engine.cjs'),'utf8'),context);
+  const verify=receipt=>context.module.exports.verifyIdentity(root,{executable:path.join(root,'Codex.exe')},receipt);
+  function checkBoth(receipt,valid){
+   fs.writeFileSync(cache,JSON.stringify(receipt));
+   assert.equal(manager('Test-CompatibilityIdentity (Get-Content -LiteralPath $compatibilityFile -Raw|ConvertFrom-Json)'),valid);
+   if(valid)verify(receipt);else assert.throws(()=>verify(receipt),{code:'COMPONENT_CHANGED'});
+  }
+  const legacy=manager('Get-Compatibility');
+  assert.equal(legacy.mode,'compatible');assert.equal(legacy.hostArchive,undefined);checkBoth(legacy,true);
+  fs.mkdirSync(webview);checkBoth(legacy,true);fs.rmdirSync(webview);
+  try{fs.symlinkSync(seed,webview,'file');}
+  catch(error){
+   if(error.code!=='EPERM')throw error;
+   t.diagnostic('File symlinks require a Windows privilege. Checking a real NTFS junction.');
+   const target=path.join(root,'junction-target');fs.mkdirSync(target);fs.symlinkSync(target,webview,'junction');
+  }
+  checkBoth(legacy,true);fs.unlinkSync(webview);
+  fs.copyFileSync(seed,webview);
+  // Some Windows versions expose WOF files with ReparsePoint set and no link type.
+  const wofSelection=manager(`function Get-Item($LiteralPath,[switch]$Force,$ErrorAction){
+   $info=Microsoft.PowerShell.Management\\Get-Item @PSBoundParameters
+   if($info.Name -ceq 'webview.asar'){
+    $info|Add-Member -Force -NotePropertyName Attributes -NotePropertyValue ([IO.FileAttributes]::ReparsePoint)
+    if($null -ne $info.LinkType){throw 'WOF fixture must be a regular file'}
+   }
+   $info
+  }
+  (Get-RendererArchive).Name`);
+  assert.equal(wofSelection,'webview.asar');
+  checkBoth(legacy,false);
+  // This host no longer contains renderer assets. Only webview.asar can pass the contract.
+  fs.writeFileSync(app,'host');
+  const split=manager('Get-Compatibility');
+  assert.equal(split.mode,'compatible');assert.equal(split.archiveSize,fs.statSync(webview).size);
+  assert.equal(split.hostArchive.size,4);checkBoth(split,true);
+  // A receipt path must never redirect either verifier.
+  const redirected={...split,archivePath:seed,hostArchive:{...split.hostArchive,path:seed}};
+  fs.appendFileSync(webview,'changed');
+  checkBoth(redirected,false);
+  const updated=manager('Get-Compatibility');
+  checkBoth(updated,true);
+  fs.utimesSync(app,new Date(),new Date(Date.now()-60_000));checkBoth(updated,false);
+  fs.unlinkSync(webview);
+  checkBoth(split,false);
+ });
 });
+const installedArchives=[
+ ['6357','C:/Program Files/WindowsApps/OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0/app/resources/app.asar'],
+ ['13983','C:/Program Files/WindowsApps/OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0/app/resources/webview.asar'],
+];
+for(const [build,installed] of installedArchives){
+ const supplied=process.env['XIAOMU_CODEX_'+build+'_ASAR'];
+ const archive=supplied||installed;
+ if(!supplied&&!fs.existsSync(archive))continue;
+ test('Store '+build+' renderer archive satisfies every static capability',()=>{
+  const result=inspectArchive(archive,require('./compatibility-contract.json'));
+  assert.equal(result.core,true);
+  assert.deepEqual(result.capabilities,{
+   core:true,sidebar:true,pages:true,panels:true,overlays:true,contextMenus:true,
+  });
+  assert.equal(result.mode,'compatible');
+  assert.deepEqual(result.disabled,[]);
+ });
+}
