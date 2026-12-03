@@ -148,13 +148,17 @@ test('Store renderer archive selection and receipt validation agree on legacy an
  });
 });
 const installedArchives=[
- ['6357','C:/Program Files/WindowsApps/OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0/app/resources/app.asar'],
- ['13983','C:/Program Files/WindowsApps/OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0/app/resources/webview.asar'],
+ ['26.1120.6357.0','C:/Program Files/WindowsApps/OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0/app/resources/app.asar'],
+ ['26.1123.13983.0','C:/Program Files/WindowsApps/OpenAI.Codex_26.1123.13983.0_x64__2p2nqsd0c76g0/app/resources/webview.asar'],
 ];
-for(const [build,installed] of installedArchives){
+const validatedVersion=process.env.XIAOMU_CODEX_VALIDATED_VERSION;
+const activeArchives=validatedVersion?installedArchives.filter(([version])=>version===validatedVersion):installedArchives;
+assert.ok(activeArchives.length,'No compatibility archive fixture for Store Codex '+validatedVersion);
+for(const [version,installed] of activeArchives){
+ const build=version.split('.')[2];
  const supplied=process.env['XIAOMU_CODEX_'+build+'_ASAR'];
  const archive=supplied||installed;
- if(!supplied&&!fs.existsSync(archive))continue;
+ if(!validatedVersion&&!supplied&&!fs.existsSync(archive))continue;
  test('Store '+build+' renderer archive satisfies every static capability',()=>{
   const result=inspectArchive(archive,require('./compatibility-contract.json'));
   assert.equal(result.core,true);

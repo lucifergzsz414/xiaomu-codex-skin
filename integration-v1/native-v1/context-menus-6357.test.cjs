@@ -3,13 +3,13 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const resources='C:/Program Files/WindowsApps/OpenAI.Codex_';
 const archiveChecks=[
  {
-  build:'6357',
+  version:'26.1120.6357.0',
   archive:resources+'26.1120.6357.0_x64__2p2nqsd0c76g0/app/resources/app.asar',
   radix:['366996.9782070574.js','t:function(e){let t,n,y,D,b,L,P,w,M,U,k,F,j,G,X,V,B,H,W,Y,$,K,z,Z='],
   popover:['820714.01ab4a97ce.js','function J(e)','function U(e)','getItems:M'],
  },
  {
-  build:'13983',
+  version:'26.1123.13983.0',
   archive:resources+'26.1123.13983.0_x64__2p2nqsd0c76g0/app/resources/webview.asar',
   radix:['992878.a005cf454b.js','t:function(e){let t,n,y,D,b,L,P,w,M,U,k,F,j,G,X,B,V,H,W,Y,$,z,K,Z='],
   popover:['820714.c30377a40a.js','function q(e)','function X(e)','getItems:_'],
@@ -31,10 +31,14 @@ function readAsset(archive,file){
 
 // Register real-archive checks when the matching build is available. The menu
 // behavior fixtures in context-menus.test.cjs run independently of this probe.
-for(const {build,archive:installed,radix,popover} of archiveChecks){
+const validatedVersion=process.env.XIAOMU_CODEX_VALIDATED_VERSION;
+const activeChecks=validatedVersion?archiveChecks.filter(({version})=>version===validatedVersion):archiveChecks;
+assert.ok(activeChecks.length,'No native menu archive fixture for Store Codex '+validatedVersion);
+for(const {version,archive:installed,radix,popover} of activeChecks){
+ const build=version.split('.')[2];
  const supplied=process.env['XIAOMU_CODEX_'+build+'_ASAR'];
  const archive=supplied||installed;
- if(!supplied&&!fs.existsSync(archive))continue;
+ if(!validatedVersion&&!supplied&&!fs.existsSync(archive))continue;
  test('Store '+build+' retains the 171-slot Radix component and action-state hooks',()=>{
   const [file,start]=radix;
   const source=readAsset(archive,'webview/assets/async/'+file);

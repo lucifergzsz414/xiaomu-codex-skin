@@ -3,6 +3,8 @@ param([Parameter(Mandatory=$true)][string]$OutputFile)
 $ErrorActionPreference='Stop'
 $project=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $release=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'release-candidate.json') -Raw -Encoding utf8|ConvertFrom-Json
+$validatedCodexVersion=$release.validatedCodexVersion
+if($validatedCodexVersion -isnot [string] -or $validatedCodexVersion -cnotmatch '^\d+\.\d+\.\d+\.\d+$'){throw 'Invalid validated Codex version.'}
 $sourceTestCount=$release.sourceTestCount
 if(($sourceTestCount -isnot [int] -and $sourceTestCount -isnot [long]) -or $sourceTestCount -le 0 -or $sourceTestCount -gt [int]::MaxValue){throw 'Invalid source test count.'}
 $sourceCommit=(& git -C $project rev-parse HEAD|Out-String).Trim()
@@ -15,8 +17,14 @@ $skinSHA256=(Get-FileHash -LiteralPath (Join-Path $project 'integration-v1\nativ
 $engineSHA256=(Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'engine.cjs') -Algorithm SHA256).Hash.ToLowerInvariant()
 if($skinSHA256 -cne $release.skinSHA256 -or $engineSHA256 -cne $release.engineSHA256){throw 'Runtime pins differ from the accepted candidate.'}
 $tests=@(Get-ChildItem -LiteralPath (Join-Path $project 'integration-v1\native-v1') -Filter '*.test.cjs' -File|ForEach-Object{$_.FullName})+@(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.test.cjs' -File|ForEach-Object{$_.FullName})
-$tap=(& node --test --test-concurrency=1 --test-reporter=tap @tests|Out-String)
-if($LASTEXITCODE -ne 0){throw ('Runtime regression failed: '+$tap)}
+$previousValidatedCodexVersion=$env:XIAOMU_CODEX_VALIDATED_VERSION
+try{
+  $env:XIAOMU_CODEX_VALIDATED_VERSION=$validatedCodexVersion
+  $tap=(& node --test --test-concurrency=1 --test-reporter=tap @tests|Out-String)
+  if($LASTEXITCODE -ne 0){throw ('Runtime regression failed: '+$tap)}
+}finally{
+  $env:XIAOMU_CODEX_VALIDATED_VERSION=$previousValidatedCodexVersion
+}
 $counts=@{}
 foreach($key in @('tests','pass','fail','skipped')){
   $match=[regex]::Match($tap,('(?m)^# '+$key+' (\d+)\r?$'))
