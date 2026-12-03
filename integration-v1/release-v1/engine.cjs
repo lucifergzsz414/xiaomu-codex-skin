@@ -284,9 +284,16 @@ function managedStatus(token){return `(() => {
 })()`;}
 function verifyIdentity(root,identity,compatibility){
  const verifier=path.join(root,'owner-check.exe');
-  const archiveInfo=fs.statSync(path.join(path.dirname(identity.executable),'resources','app.asar'),{bigint:true});
-  const exactTime=(archiveInfo.mtimeNs/100n+116444736000000000n).toString();
-  if(archiveInfo.size!==BigInt(compatibility.archiveSize)||exactTime!==compatibility.archiveMtimeFileTimeUtc||createHash('sha256').update(fs.readFileSync(path.join(root,'compatibility-contract.json'))).digest('hex').toUpperCase()!==compatibility.contractSha256.toUpperCase())throw Object.assign(Error('Component identity changed'),{code:'COMPONENT_CHANGED'});
+ const resources=path.join(path.dirname(identity.executable),'resources');
+ const host=fs.statSync(path.join(resources,'app.asar'),{bigint:true});
+ const webview=fs.lstatSync(path.join(resources,'webview.asar'),{bigint:true,throwIfNoEntry:false});
+ const split=webview?.isFile()===true;
+ function matches(info,size,fileTimeUtc){
+  return info.size.toString()===String(size)&&(info.mtimeNs/100n+116444736000000000n).toString()===fileTimeUtc;
+ }
+ const hostMatches=split?matches(host,compatibility.hostArchive?.size,compatibility.hostArchive?.mtimeFileTimeUtc):compatibility.hostArchive==null;
+ const rendererMatches=matches(split?webview:host,compatibility.archiveSize,compatibility.archiveMtimeFileTimeUtc);
+ if(!hostMatches||!rendererMatches||createHash('sha256').update(fs.readFileSync(path.join(root,'compatibility-contract.json'))).digest('hex').toUpperCase()!==compatibility.contractSha256.toUpperCase())throw Object.assign(Error('Component identity changed'),{code:'COMPONENT_CHANGED'});
   const answer=execFileSync(verifier,['verify',compatibility.packageFullName,identity.executable,compatibility.executableSha256,String(identity.session),String(identity.pid),identity.startUtc],{encoding:'utf8',timeout:5000,windowsHide:true});if(answer.trim()!=='verified')throw Error('Identity changed');
 }
 function createIdentityGate({identity,verify}){

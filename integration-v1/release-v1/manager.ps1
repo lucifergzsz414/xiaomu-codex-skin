@@ -138,16 +138,31 @@ $session=(Get-Process -Id $PID).SessionId
 if($codex.PackageFamilyName -cne 'OpenAI.Codex_2p2nqsd0c76g0' -or $codex.SignatureKind -ine 'Store'){throw 'Unexpected official package.'}
 $registration=Get-AppxPackage -Name OpenAI.Codex
 if($registration.IsDevelopmentMode){throw 'Development package is not supported.'}
-$archive=Join-Path $codex.PackageRoot 'app\resources\app.asar'
+$hostArchive=Join-Path $codex.PackageRoot 'app\resources\app.asar'
 $compatibilityFile=Join-Path $root 'compatibility.json'
 $node='C:\Program Files\nodejs\node.exe'
 $exeHash=(Get-FileHash -LiteralPath $codex.Executable -Algorithm SHA256).Hash
+function Get-RendererArchive {
+  $webview=Join-Path (Split-Path -LiteralPath $hostArchive) 'webview.asar'
+  try{$item=Get-Item -LiteralPath $webview -Force -ErrorAction Stop}
+  catch [System.Management.Automation.ItemNotFoundException]{$item=$null}
+  # WOF-compressed Store files are regular files with a reparse tag.
+  if($item -is [IO.FileInfo] -and $item.LinkType -notin @('SymbolicLink','Junction')){return $item}
+  return Get-Item -LiteralPath $hostArchive -ErrorAction Stop
+}
+function Test-ArchiveIdentity($Info,$Size,$FileTimeUtc){
+  return $Size -eq $Info.Length -and $FileTimeUtc -is [string] -and $FileTimeUtc -ceq $Info.LastWriteTimeUtc.ToFileTimeUtc().ToString([Globalization.CultureInfo]::InvariantCulture)
+}
 function Test-CompatibilityIdentity($receipt){
   if($null -eq $receipt -or $receipt.schema -ne 1 -or $receipt.packageFullName -cne $codex.PackageFullName -or $receipt.executableSha256 -cne $exeHash){return $false}
-  $archiveInfo=Get-Item -LiteralPath $archive -ErrorAction Stop
+  $archiveInfo=Get-RendererArchive
+  if(($archiveInfo.Name -ieq 'webview.asar') -ne ($null -ne $receipt.hostArchive)){return $false}
+  if($null -ne $receipt.hostArchive){
+    $hostInfo=Get-Item -LiteralPath $hostArchive -ErrorAction Stop
+    if(-not (Test-ArchiveIdentity $hostInfo $receipt.hostArchive.size $receipt.hostArchive.mtimeFileTimeUtc)){return $false}
+  }
   $contractHash=(Get-FileHash -LiteralPath (Join-Path $root 'compatibility-contract.json') -Algorithm SHA256).Hash
-  $exactTime=$archiveInfo.LastWriteTimeUtc.ToFileTimeUtc().ToString([Globalization.CultureInfo]::InvariantCulture)
-  if($receipt.archiveMtimeFileTimeUtc -isnot [string] -or $receipt.archiveMtimeFileTimeUtc -cne $exactTime -or $receipt.archiveSize -ne $archiveInfo.Length -or $receipt.contractSha256 -cne $contractHash){return $false}
+  if(-not (Test-ArchiveIdentity $archiveInfo $receipt.archiveSize $receipt.archiveMtimeFileTimeUtc) -or $receipt.contractSha256 -cne $contractHash){return $false}
   foreach($feature in @('core','sidebar','pages','panels','overlays','contextMenus')){if($receipt.capabilities.$feature -isnot [bool]){return $false}}
   return $receipt.core -is [bool] -and $receipt.core -eq $receipt.capabilities.core
 }
@@ -156,6 +171,12 @@ function Get-Compatibility {
     try{$cached=Get-Content -LiteralPath $compatibilityFile -Raw -Encoding utf8|ConvertFrom-Json;if(-not $cached.inspectionFailed -and (Test-CompatibilityIdentity $cached)){return $cached}}catch{Write-ManagerDiagnostic 'compatibility-cache' $_}
   }
   if(-not [IO.File]::Exists($node)){throw 'Node.js runtime is unavailable.'}
+  $rendererArchive=Get-RendererArchive
+  $archive=$rendererArchive.FullName
+  if($rendererArchive.Name -ieq 'webview.asar'){
+    $hostInfo=Get-Item -LiteralPath $hostArchive -ErrorAction Stop
+    $hostIdentity=[pscustomobject]@{size=$hostInfo.Length;mtimeFileTimeUtc=$hostInfo.LastWriteTimeUtc.ToFileTimeUtc().ToString([Globalization.CultureInfo]::InvariantCulture)}
+  }
   try{
     $json=& $node (Join-Path $root 'compatibility.cjs') $archive
     if($LASTEXITCODE -ne 0){throw 'Installed component inspection failed.'}
@@ -165,6 +186,7 @@ function Get-Compatibility {
     $info=Get-Item -LiteralPath $archive -ErrorAction Stop
     $result=[pscustomobject]@{schema=1;core=$false;mode='unsupported';disabled=@('core','sidebar','pages','panels','overlays','contextMenus');capabilities=[pscustomobject]@{core=$false;sidebar=$false;pages=$false;panels=$false;overlays=$false;contextMenus=$false};archiveSize=$info.Length;archiveMtimeUtc=$info.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ss.fffZ');archiveMtimeFileTimeUtc=$info.LastWriteTimeUtc.ToFileTimeUtc().ToString([Globalization.CultureInfo]::InvariantCulture);inspectionFailed=$true}
   }
+  if($rendererArchive.Name -ieq 'webview.asar'){$result|Add-Member -NotePropertyName hostArchive -NotePropertyValue $hostIdentity}
   $result|Add-Member -NotePropertyName packageFullName -NotePropertyValue $codex.PackageFullName
   $result|Add-Member -NotePropertyName packageVersion -NotePropertyValue $codex.Version
   $result|Add-Member -NotePropertyName executableSha256 -NotePropertyValue $exeHash
