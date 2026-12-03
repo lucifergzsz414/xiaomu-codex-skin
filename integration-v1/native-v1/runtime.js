@@ -69,7 +69,7 @@
     }
     return true;
   }
-  function clear(keepPalette = false) {
+  function clear(keepPalette = false, keepSidebar = null) {
     scrollMain = null;
     homeBackground?.dispose();
     homeBackground = null;
@@ -78,9 +78,12 @@
     reviewSkin.clear();
     panelSkin.clear();
     pageSkin.clear();
-    sidebarSkin.clear();
-    for (const [node, value] of owned) if (node.getAttribute(part) === value) node.removeAttribute(part);
-    owned.clear();
+    sidebarSkin.clear(keepSidebar);
+    for (const [node, value] of owned) {
+      if (node === keepSidebar) continue;
+      if (node.getAttribute(part) === value) node.removeAttribute(part);
+      owned.delete(node);
+    }
     if (portrait) portrait.remove();
     portrait = null;
     for (const node of homeModules) node.remove();
@@ -311,16 +314,21 @@
     const settingsSurface = pageSkin.identifySettings?.();
     const isSettings = settingsNav.length === 1 || !!settingsSurface;
     const hub = !isSettings && pageSkin.identifyHub();
-    const candidates = [...document.querySelectorAll(mainSelector)].filter(node => visible(node) && (settingsSurface ? node===settingsSurface.main : isSettings || [...node.querySelectorAll(composerSelector)].some(visible)));
+    const visibleMains = [...document.querySelectorAll(mainSelector)].filter(visible);
+    const composersByMain = new Map();
+    function visibleComposers(main) {
+      if (!composersByMain.has(main)) composersByMain.set(main, [...main.querySelectorAll(composerSelector)].filter(visible));
+      return composersByMain.get(main);
+    }
+    const candidates = visibleMains.filter(node => settingsSurface ? node===settingsSurface.main : isSettings || visibleComposers(node).length);
     focusAmbiguous = candidates.length > 1;
-    const focused = candidates.filter(node => [...node.querySelectorAll(composerSelector)].some(composer => visible(composer) && composer.contains(document.activeElement)));
+    const focused = focusAmbiguous ? candidates.filter(node => visibleComposers(node).some(composer => composer.contains(document.activeElement))) : [];
     let active = candidates.length === 1 ? candidates[0] : focused.length === 1 ? focused[0] : null;
     if(hub)active=hub.main;
     // React can remount the composer during submission. Keep only an already
     // owned, still visible, unique main in its original visible native shell.
     // This cannot activate a new viewer or retain a hidden/disconnected main.
     if (!active && candidates.length === 0) {
-      const visibleMains = [...document.querySelectorAll(mainSelector)].filter(visible);
       const previous = visibleMains.length === 1 && visibleMains[0];
       const shell = [...owned].find(([node, value]) => value === 'sidebar' && visible(node));
       if (previous && shell && ['main', 'home'].includes(owned.get(previous))) active = previous;
@@ -354,18 +362,19 @@
       const computed = getComputedStyle(node);
       return computed.display !== 'none' && computed.visibility === 'visible' && box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight;
     });
-    const sharedHomeLayout = active && [...active.querySelectorAll('[class~="group/home-composer-layout"]')].find(visible);
+    const sharedHomeLayout = active && [...active.querySelectorAll('.group\\/home-composer-layout')].find(visible);
     const sharedHomeHeading = !home && sharedHomeLayout && [...sharedHomeLayout.querySelectorAll('h1,h2')].find(node => !node.closest('[data-xiaomu-native-decoration],button,a,[contenteditable="true"]') && (visible(node) || (owned.get(node) === 'home-mark' && visible(node.parentElement))));
     const homeAnchor = home || sharedHomeHeading;
     const desired = new Map();
     if (dot) desired.set(dot, 'dot');
-    const homeLayout = home?.closest('[class~="group/home-composer-layout"]') || sharedHomeLayout;
-    const homeComposer = active && [...active.querySelectorAll(composerSelector)].find(visible);
+    const homeLayout = home?.closest('.group\\/home-composer-layout') || sharedHomeLayout;
+    const composers = active ? visibleComposers(active) : [];
+    const homeComposer = composers[0];
     const homeIntroRegion = homeLayout && [...homeLayout.querySelectorAll(':scope > .contents > div')].find(n=>n.contains(homeAnchor));
     const homeComposerRegion = homeLayout && [...homeLayout.querySelectorAll(':scope > .contents > div')].find(n=>n.contains(homeComposer));
     if (active) {
       desired.set(active, hub ? 'hub' : isSettings ? 'settings' : (home || sharedHomeLayout) ? 'home' : 'main');
-      for (const composer of active.querySelectorAll(composerSelector)) if (visible(composer)) desired.set(composer, 'composer');
+      for (const composer of composers) desired.set(composer, 'composer');
       const sidebars = [...document.querySelectorAll('aside.app-shell-left-panel')].filter(visible);
       if (sidebars.length === 1) desired.set(sidebars[0], 'sidebar');
       else if(hub)desired.set(hub.sidebar,'sidebar');
@@ -378,11 +387,13 @@
       }
     }
     const stableMain = !focusAmbiguous && desired.get(active) === 'main' ? active : null;
-    if ((active || dot) && desired.size === owned.size && [...desired].every(([node, value]) => owned.get(node) === value && node.getAttribute(part) === value) && (!portrait || portrait.isConnected) && homeModules.every(n=>n.isConnected)) { scrollMain=stableMain; homeBackground?.update(); sidebarSkin.sync([...desired].find(([,value])=>value==='sidebar')?.[0]); pageSkin.sync(active,desired.get(active)); panelSkin.sync(active); reviewSkin.sync(active,desired.get(active)); if(active){overlaySkin.sync();contextMenuSkin.sync();} return; }
+    const sidebar = [...desired].find(([,value])=>value==='sidebar')?.[0];
+    if ((active || dot) && desired.size === owned.size && [...desired].every(([node, value]) => owned.get(node) === value && node.getAttribute(part) === value) && (!portrait || portrait.isConnected) && homeModules.every(n=>n.isConnected)) { scrollMain=stableMain; homeBackground?.update(); sidebarSkin.sync(sidebar); pageSkin.sync(active,desired.get(active)); panelSkin.sync(active); reviewSkin.sync(active,desired.get(active)); if(active){overlaySkin.sync();contextMenuSkin.sync();} return; }
     // Replacing decorations must not toggle the palette: computed-style reads
     // between removal and reapplication can expose the original custom theme.
     const keepPalette = (!!active || !!dot || keepTransitionPalette) && document.documentElement.getAttribute(rootAttr) === 'v1';
-    clear(keepPalette);
+    const keepSidebar = keepPalette && scrollMain && stableMain && sidebar && owned.get(sidebar) === 'sidebar' && sidebar.getAttribute(part) === 'sidebar';
+    clear(keepPalette, keepSidebar ? sidebar : null);
     if (!active && !dot) {
       // The installed shell can precede the composer's first visible layout.
       // Retry that initial native workspace briefly without observing style.
@@ -399,7 +410,7 @@
     for (const [node, value] of desired) mark(node, value);
     scrollMain = stableMain;
     if (desired.get(active) === 'home') homeBackground = createHomeBackground(active);
-    sidebarSkin.sync([...desired].find(([,value])=>value==='sidebar')?.[0]);
+    sidebarSkin.sync(sidebar);
     pageSkin.sync(active,desired.get(active));
     panelSkin.sync(active);
     reviewSkin.sync(active,desired.get(active));
@@ -444,13 +455,28 @@
       } else schedule();
     }, 120);
   }
+  function isStreamedProse(record, target) {
+    if (!scrollMain || !target?.matches('p,span,strong,em,b,i,code,pre')) return false;
+    const boundary = target.closest('[data-markdown-text-style],button,a,[role],[tabindex],[data-testid]');
+    if (boundary?.getAttribute('data-markdown-text-style') !== 'assistant-message' || !scrollMain.contains(boundary)) return false;
+    if (record.type === 'attributes') {
+      return record.attributeName === 'class' && target.matches('pre code span') && !target.childElementCount;
+    }
+    const plain = node => node.nodeType === 3 || (node.nodeType === 1 && !node.attributes.length &&
+      !node.childElementCount && node.matches('span,strong,em,b,i,code'));
+    return [...record.addedNodes, ...record.removedNodes].every(plain);
+  }
   const observer = new MutationObserver(records => {
+    let proseChanged = false;
     if (records.some(record => {
       const target = record.target.nodeType === 1 ? record.target : record.target.parentElement;
       if (target?.closest('[data-xiaomu-native-decoration]')) return false;
       if (target?.closest('[contenteditable="true"],input,textarea')) return false;
+      if (isStreamedProse(record, target)) { proseChanged = true; return false; }
       return record.type !== 'childList' || [...record.addedNodes, ...record.removedNodes].some(node => !(node.nodeType === 1 && node.hasAttribute('data-xiaomu-native-decoration')));
     })) schedule();
+    // Text wrapping can move replies; coalesce their refresh with native scrolling.
+    else if (proseChanged) onScroll();
   });
   observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'inert', 'aria-hidden', 'class', 'data-state', 'aria-current', 'data-selected', 'data-theme', 'data-color-mode', 'data-command-menu-loading', 'data-command-menu-has-results'] });
   document.addEventListener('focusin', onFocus);

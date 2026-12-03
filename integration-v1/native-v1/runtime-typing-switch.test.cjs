@@ -34,6 +34,55 @@ async function fixture(){
 }
 async function settle(page){await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));}
 
+test('streamed prose and syntax tokens avoid full sync while embedded controls and new replies still trigger it',async()=>{
+  const f=await fixture();
+  try {
+    await f.page.evaluate(()=>{
+      const reply=document.createElement('article');
+      reply.setAttribute('data-markdown-text-style','assistant-message');
+      reply.innerHTML='<p><span id="prose">stream</span></p><pre><code><span id="token">let</span></code></pre><button><span id="label">Copy</span></button>';
+      document.querySelector('main').append(reply);
+    });
+    await settle(f.page);
+    const result=await f.page.evaluate(async()=>{
+      const next=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const prose=document.getElementById('prose'),token=document.getElementById('token');
+      fullFrames=0;
+      for(let i=0;i<6;i++){
+        prose.replaceChildren(document.createTextNode(String(i)));
+        await next();
+        const emphasis=document.createElement('strong');
+        emphasis.textContent='delta';
+        prose.replaceChildren(emphasis);
+        await next();
+        token.className=i%2?'hljs-keyword':'hljs-string';
+        await next();
+      }
+      const stream=fullFrames;
+      document.getElementById('label').textContent='Copied';
+      await next();
+      const button=fullFrames-stream;
+      const popup=document.createElement('span');
+      popup.setAttribute('role','menu');
+      prose.append(popup);
+      await next();
+      const menu=fullFrames-stream-button;
+      const nested=document.createElement('span');
+      nested.innerHTML='<button>Open</button>';
+      prose.append(nested);
+      await next();
+      const subtree=fullFrames-stream-button-menu;
+      const reply=document.createElement('article');
+      reply.setAttribute('data-markdown-text-style','assistant-message');
+      document.querySelector('main').append(reply);
+      await next();
+      return {stream,button,menu,subtree,newReply:fullFrames-stream-button-menu-subtree};
+    });
+    assert.equal(result.stream,0);
+    for(const key of ['button','menu','subtree','newReply']) assert.ok(result[key]>0,key);
+  }finally{await f.close();}
+});
+
 test('built runtime: editor typing and internal focus cause zero full frames and preserve native draft nodes',async()=>{
   const f=await fixture();try{
     await f.page.locator('#editor').focus();await settle(f.page);

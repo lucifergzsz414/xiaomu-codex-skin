@@ -36,6 +36,38 @@ async function cleanup(p){
   assert.equal(await p.locator('#xiaomu-native-style-v1').count(),0);
   assert.equal(await p.locator('[data-xiaomu-native-decoration]').count(),0);
 }
+browserTest('chat sync uses exact class tokens for the home, Dot and diff probes',async()=>{
+  const p=await fixture('/',`<main data-app-shell-main-surface="default">${composer}
+    <div class="group/home-composer-layout-extra">Chat</div>
+    <button id="diff" class="extra group/turn-diff-header"><svg width="16" height="16"></svg></button>
+    <button id="other" class="group/turn-diff-header-extra"><svg width="16" height="16"></svg></button>
+    <div id="profile" class="group/orbit-profile"><button data-orbit-profile-trigger>Dot</button><span class="size-140"></span></div>
+    <div class="group/orbit-profile-extra"><button data-orbit-profile-trigger>Other</button><span class="size-14"></span></div>
+    <section id="dot" class="messaging-root messaging-embedded"><div class="message-list">Message</div></section>
+  </main>`);
+  try{
+    await p.evaluate(()=>{
+      window.slowClassQueries=[];
+      for(const type of [Document,Element])for(const method of ['querySelector','querySelectorAll','closest']){
+        const original=type.prototype[method];
+        if(!original)continue;
+        type.prototype[method]=function(selector,...args){
+          if(selector.includes('[class~='))window.slowClassQueries.push(selector);
+          return original.call(this,selector,...args);
+        };
+      }
+    });
+    await apply(p);
+    assert.equal(await p.locator('main').getAttribute('data-xiaomu-native-part'),'main');
+    assert.equal(await p.locator('#diff svg').getAttribute('data-xiaomu-native-original-icon'),'i-file-diff');
+    assert.equal(await p.locator('#other svg').getAttribute('data-xiaomu-native-original-icon'),null);
+    assert.equal(await p.locator('#dot').getAttribute('data-xiaomu-native-part'),null);
+    await p.locator('#profile span').evaluate(n=>n.className='size-14');
+    await p.waitForSelector('#dot[data-xiaomu-native-part="dot"]');
+    assert.deepEqual(await p.evaluate(()=>window.slowClassQueries),[]);
+    await cleanup(p);
+  }finally{await p.close();}
+});
 browserTest('6628 marker home cards fit 644px and 320px without replacing the native draft',async()=>{
   for(const width of [644,320]){
     const p=await fixture('/',`<main data-app-shell-main-surface="default"><div class="group/home-composer-layout home-layout"><div class="contents"><div><div data-testid="home-icon" aria-hidden="true"><svg width="56" height="56"></svg></div></div><div>${composer}</div></div></div></main>`,width);

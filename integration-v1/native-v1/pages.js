@@ -1,7 +1,7 @@
 /* Page decoration never replaces native content, editors or settings controls. */
 function selectDotSurface(doc, isVisible) {
-  const profiles=[...doc.querySelectorAll('[data-orbit-profile-identity],[class~="group/orbit-profile"]:has(> [data-orbit-profile-trigger])')].filter(node =>
-    isVisible(node) && node.querySelector('[data-character-artwork],[class~="size-14"]'));
+  const profiles=[...doc.querySelectorAll('[data-orbit-profile-identity],.group\\/orbit-profile:has(> [data-orbit-profile-trigger])')].filter(node =>
+    isVisible(node) && node.querySelector('[data-character-artwork],.size-14'));
   if(profiles.length!==1)return null;
   const roots=[...doc.querySelectorAll('.messaging-root.messaging-embedded')].filter(node =>
     isVisible(node) && node.querySelector('.message-list'));
@@ -12,8 +12,8 @@ function selectReplyDecorations(main) {
   const candidates=main.querySelectorAll('[data-markdown-text-style="assistant-message"]');
   for(let i=candidates.length-1;i>=0;i--) {
     const node=candidates[i];
-    if(node.closest('.messaging-root,[data-user-message-bubble="true"],[data-conversation-role="user"]') ||
-      node.parentElement?.closest('[data-markdown-text-style="assistant-message"]') || !visible(node))continue;
+    if(!visible(node) || node.closest('.messaging-root,[data-user-message-bubble="true"],[data-conversation-role="user"]') ||
+      node.parentElement?.closest('[data-markdown-text-style="assistant-message"]'))continue;
     replies.push(node);
     if(replies.length===8)break;
   }
@@ -99,7 +99,7 @@ function createPageSkin() {
     } else {
       clearTitle();
       refreshReplies(kind==='main'?main:null);
-      for(const header of main.querySelectorAll('[class~="group/turn-diff-header"]'))sidebarSkin.decorate(header,'i-file-diff');
+      for(const header of main.querySelectorAll('.group\\/turn-diff-header'))sidebarSkin.decorate(header,'i-file-diff');
       for(const button of main.querySelectorAll('button[aria-label="打开终端"],button[aria-label="显示终端"],button[aria-label="终端"],button[aria-label="Toggle terminal"],button[aria-label="Open terminal"]'))sidebarSkin.decorate(button,'i-terminal');
     }
   }

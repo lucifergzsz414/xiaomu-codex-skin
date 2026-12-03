@@ -30,9 +30,21 @@ function createSidebarSkin() {
     svg.setAttribute('data-xiaomu-native-original-icon',key);
     svg.after(image);replacements.set(control,{svg,image,key});
   }
-  function clear() {
-    for (const [control,value] of replacements) removeIcon(control,value);
-    intro?.remove();signature?.remove();intro=null;signature=null;
+  const railDestinations = [['home','i-leaf'],['space','i-folder'],['pull-requests','i-code'],['automations','i-schedule'],['customize','i-plugins'],['sites','i-sites']];
+  function railIcons(sidebar) {
+    const rail = sidebar.querySelector('nav[data-app-navigation-rail]');
+    return rail ? railDestinations.map(([id,key])=>[rail.querySelector('[data-sidebar-destination="builtin:'+id+'"]'),key]) : [];
+  }
+  function clear(keepSidebar = null) {
+    // A conversation can replace its entire main while the rail stays mounted.
+    // Keep only the current native destination and its original owned artwork.
+    const retained = keepSidebar && new Map(railIcons(keepSidebar));
+    for (const [control,value] of replacements) {
+      if (retained?.get(control) === value.key && attached(control,value) && visible(control)) continue;
+      removeIcon(control,value);
+    }
+    if (!keepSidebar || !keepSidebar.contains(intro)) { intro?.remove(); intro=null; }
+    if (!keepSidebar || !keepSidebar.contains(signature)) { signature?.remove(); signature=null; }
   }
   function sync(sidebar) {
     if (!sidebar || !visible(sidebar)) { clear(); return; }
@@ -55,15 +67,7 @@ function createSidebarSkin() {
         navigation.append(signature);
       }
     } else {intro?.remove();signature?.remove();intro=null;signature=null;}
-    const rail=sidebar.querySelector('nav[data-app-navigation-rail]');
-    if (rail) {
-      decorate(rail.querySelector('[data-sidebar-destination="builtin:home"]'),'i-leaf');
-      decorate(rail.querySelector('[data-sidebar-destination="builtin:space"]'),'i-folder');
-      decorate(rail.querySelector('[data-sidebar-destination="builtin:pull-requests"]'),'i-code');
-      decorate(rail.querySelector('[data-sidebar-destination="builtin:automations"]'),'i-schedule');
-      decorate(rail.querySelector('[data-sidebar-destination="builtin:customize"]'),'i-plugins');
-      decorate(rail.querySelector('[data-sidebar-destination="builtin:sites"]'),'i-sites');
-    }
+    for (const [control,key] of railIcons(sidebar)) decorate(control,key);
     for (const button of sidebar.querySelectorAll('button')) {
       if (replacements.has(button)) continue;
       if (/^(新聊天|新建聊天|New chat)$/i.test((button.getAttribute('aria-label')||button.textContent).trim())) decorate(button,'i-new-chat');

@@ -35,6 +35,17 @@ test('a short transcript retains all eligible replies in native order',()=>{
  const first=node(),last=node();
  assert.deepEqual(select([first,node({nested:true}),node({shown:false}),last],n=>n.shown),[first,last]);
 });
+test('an offscreen reply never needs a role or nesting lookup',()=>{
+ const seen=new Set(),visibleRows=new Set([500,501,502]);
+ const rows=Array.from({length:1000},(_,index)=>({
+   index,
+   closest(){seen.add(index);return null;},
+   parentElement:{closest(){seen.add(index);return null;}}
+ }));
+ const picked=select(rows,row=>visibleRows.has(row.index));
+ assert.deepEqual(picked,rows.slice(500,503));
+ assert.deepEqual([...seen].sort(),[500,501,502]);
+});
 test('reusing a decorated node for dot removes its owned gutter and portrait',()=>{
  const attrs=new Map();let dot=false,removed=0;
  const reply={isConnected:true,closest:()=>dot?{}:null,parentElement:{closest:()=>null},hasAttribute:k=>attrs.has(k),setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),removeAttribute:k=>attrs.delete(k),prepend:()=>{}};
