@@ -4,9 +4,9 @@
 
 打开时有五秒的雨景片头，首页也做了能循环播放的窗边动画。聊天、终端、文件对比和快捷键都可以照常用，平时怎么用 Codex，现在还怎么用。
 
-当前版本：**1.0.5 正式版**
+**当前正式版 1.0.6**
 
-[下载安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.5/xiaomu-codex-skin-20261127-6357-v1.0.5.zip) · [发布说明](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/tag/v1.0.5) · [日常使用与反馈](docs/BETA-TRYOUT.md) · [设计说明](docs/DESIGN.md) · [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)
+[下载安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.6/xiaomu-codex-skin-20261203-6357-v1.0.6.zip) · [发布说明](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/tag/v1.0.6) · [日常使用与反馈](docs/BETA-TRYOUT.md) · [设计说明](docs/DESIGN.md) · [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)
 
 ## 一分钟看看
 
@@ -39,21 +39,21 @@
 
 ## 更新皮肤
 
-**已经装好 1.0.3 或 1.0.4：**在「小睦皮肤管理」里点“检查更新”→“下载并更新”。管理器会下载正式版、校验安装包并备份旧安装，完成后重新打开管理窗口；无需登录 GitHub，也不用安装 `gh`。
+**使用 1.0.3 至 1.0.5 的用户**，在「小睦皮肤管理」里点“检查更新”→“下载并更新”。管理器会下载正式版、校验安装包并备份旧安装，完成后重新打开管理窗口；无需登录 GitHub，也不用安装 `gh`。
 
-**从 1.0.2 或更早版本升级：**下载并完整解压 1.0.5，关闭旧管理窗口，再打开新包的 `skin\manage.vbs`，点“安装 / 修复”，一起换上修正后的更新程序。Codex 可以保持打开，运行中的任务会保留。
+**使用 1.0.2 或更早版本的用户**，下载并完整解压 1.0.6，关闭旧管理窗口，再打开新包的 `skin\manage.vbs`，点“安装 / 修复”，一起换上修正后的更新程序。Codex 可以保持打开，运行中的任务会保留。
 
 更新时 Codex 和运行中的任务可以保持打开，完成后皮肤处于暂停状态。等手头工作结束，正常退出 Codex，再从桌面「小睦 Codex」打开即可用新版。管理器只在点击按钮时联网检查。
 
-旧版发布和安装包继续保留在 [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases) 中。
+需要旧版时，可以[下载 1.0.5 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.5/xiaomu-codex-skin-20261127-6357-v1.0.5.zip)，也可以查看[全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)。
 
-需要手动更新时，备用命令和恢复步骤见 [完整使用说明](integration-v1/release-v1/USAGE.md)。管理窗口显示产品版本 1.0.5。
+需要手动更新时，备用命令和恢复步骤见 [完整使用说明](integration-v1/release-v1/USAGE.md)。管理窗口显示产品版本 1.0.6。
 
-1.0.5 适配新版右键菜单，修好了右键其他聊天时整页皮肤暂时消失的问题，也减少了运行中的重复身份检查。浅绿主题、片头、背景和原来的操作方式照旧。详见 [1.0.5 更新说明](integration-v1/release-v1/RELEASE-NOTES-1.0.5.md)。
+1.0.6 主要改了长聊天。切回有许多代码块和列表的聊天时，皮肤会少查找几遍页面元素，把时间留给正文显示。[1.0.6 更新说明](integration-v1/release-v1/RELEASE-NOTES-1.0.6.md)
 
 ## 从源码构建
 
-日常使用直接下载上面的 Release 安装包即可。需要自行构建时，可使用 [1.0.5 标签源码](https://github.com/lucifergzsz414/xiaomu-codex-skin/tree/v1.0.5)，在 Windows 下准备 Node.js 22+、Windows PowerShell 和系统自带的 .NET Framework C# 编译器，在仓库根目录依次执行：
+日常使用直接下载上面的 Release 安装包即可。需要自行构建时，可使用 [1.0.6 标签源码](https://github.com/lucifergzsz414/xiaomu-codex-skin/tree/v1.0.6)，在 Windows 下准备 Node.js 22+、Windows PowerShell 和系统自带的 .NET Framework C# 编译器，在仓库根目录依次执行：
 
 ```powershell
 node .\integration-v1\native-v1\build-native.cjs

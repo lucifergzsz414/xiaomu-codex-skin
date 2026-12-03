@@ -1,6 +1,6 @@
 # 日常使用与反馈
 
-当前正式版为 **1.0.5**。[下载安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.5/xiaomu-codex-skin-20261127-6357-v1.0.5.zip) · [发布说明](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/tag/v1.0.5) · [设计说明](DESIGN.md) · [返回首页](../README.md)
+当前正式版为 **1.0.6**。[下载安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.6/xiaomu-codex-skin-20261203-6357-v1.0.6.zip) · [发布说明](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/tag/v1.0.6) · [设计说明](DESIGN.md) · [返回首页](../README.md)
 
 ## 装好并跑起来
 
@@ -10,15 +10,15 @@
 
 ## 更新到新版
 
-已经装好 1.0.3 或 1.0.4 的话，打开「小睦皮肤管理」，点“检查更新”→“下载并更新”。管理器会下载、校验并备份旧安装，更新后重新打开窗口；无需登录 GitHub，也不用安装额外命令行工具。
+已经装好 1.0.3 至 1.0.5 的话，打开「小睦皮肤管理」，点“检查更新”→“下载并更新”。管理器会下载、校验并备份旧安装，更新后重新打开窗口；无需登录 GitHub，也不用安装额外命令行工具。
 
-从 1.0.2 或更早版本升级时，下载并完整解压 1.0.5，关闭旧管理窗口，再双击新包的 `skin\manage.vbs`，点“安装 / 修复”，把修正后的更新程序一起装好。Codex 可以保持打开，运行中的任务会保留。
+从 1.0.2 或更早版本升级时，下载并完整解压 1.0.6，关闭旧管理窗口，再双击新包的 `skin\manage.vbs`，点“安装 / 修复”，把修正后的更新程序一起装好。Codex 可以保持打开，运行中的任务会保留。
 
 更新后皮肤保持暂停，Codex 窗口和运行中的任务会保留。等手头工作结束，正常退出 Codex，再从桌面「小睦 Codex」打开即可用新版。管理器只在点击时查新版本。
 
-旧版发布和安装包保留在 [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases) 中。
+需要旧版时，可以[下载 1.0.5 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.5/xiaomu-codex-skin-20261127-6357-v1.0.5.zip)，也可以查看[全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)。
 
-管理窗口会显示产品版本 1.0.5。这版适配新版右键菜单，修好了右键其他聊天时皮肤暂时消失的问题，也减少了运行中的重复检查。原有外观、片头和背景照旧。
+管理窗口会显示产品版本 1.0.6。试用这次更新时，可以来回切换几条常看的聊天，其中选一条带多段代码或列表的长聊天，留意正文出现时的停顿。
 
 ## 平时怎么用
 
@@ -28,7 +28,7 @@
 - **搜索与右键菜单**：在搜索框底部切换文件或文本搜索，再用目录菜单选项目。同一个聊天里再次打开搜索，会记住所选目录。右键主菜单、子菜单和快捷键保留原本的用法。
 - **暂停与恢复官方外观**：临时想看原版界面，在「小睦皮肤管理」点“暂停皮肤”。点“恢复官方外观”还会恢复受管入口，Codex 窗口、专用小睦入口和备份都会保留。
 
-包里的 `START-HERE.md` 和 `skin\USAGE.md` 有完整的安装、手动更新与恢复步骤；独立电脑测试可看 `CLEAN-TEST-GUIDE.md`。本次验证记录集中在 [1.0.5 更新说明](../integration-v1/release-v1/RELEASE-NOTES-1.0.5.md)。
+包里的 `START-HERE.md` 和 `skin\USAGE.md` 有完整的安装、手动更新与恢复步骤；独立电脑测试可看 `CLEAN-TEST-GUIDE.md`。本次验证记录集中在 [1.0.6 更新说明](../integration-v1/release-v1/RELEASE-NOTES-1.0.6.md)。
 
 ## 遇到问题怎么反馈
 

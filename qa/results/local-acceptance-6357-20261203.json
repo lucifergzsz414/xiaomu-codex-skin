@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "candidateId": "20261203-6357-v1.0.6",
+  "validatedCodexVersion": "26.1120.6357.0",
+  "runtimeSourceCommit": "f77c6b39eac14ccd0e1af37f5ac323dba462ae7d",
+  "skinSHA256": "21c968312d962077a5a7b050beafe1c855191730ae3806697873ffb118a2c4ed",
+  "engineSHA256": "c291d289a9c95c6a6e69e2d89a5b99b014e8962d93db5d1397cd02407000d157",
+  "acceptance": {
+    "independentCleanWindowsVerified": false,
+    "standalonePackageColdStartVerified": false,
+    "installedHotUpdateVerified": false,
+    "liveCompatibilityVerified": false,
+    "realSearchAndMenuInteractionsVerified": false,
+    "realSearchInteractionsVerified": false,
+    "searchScopeMemoryUserConfirmed": false,
+    "realContextMenuInteractionsVerified": false,
+    "installedOpeningUserConfirmed": false,
+    "terminalVisualVerified": false,
+    "repositoryAccessApprovalVisualVerified": false,
+    "repositoryAccessApprovalActionVerified": false,
+    "commandExecutionApprovalVerified": false,
+    "fileDiffVerified": false
+  },
+  "localAcceptance": {
+    "scope": "The renderer matches the local preview staged on 2026-12-02. Its isolated tests are recorded below.",
+    "compatibility": "Static inspection of the installed Codex 26.1120.6357.0 archive recognized all six feature groups, including context menus."
+  },
+  "syntheticSurfaceAcceptance": {
+    "scope": "Offline Edge with synthetic chat transcripts; measurements start when the transcript is replaced and end at the first paint of the new visible reply.",
+    "comparison": "Previous local renderer 671a825ac5ecb90b0d5b996e2a4a12a9238b6fedc6f8cbe8566c19acef8f53ae versus this release renderer.",
+    "plainChat": {
+      "switches": 216,
+      "observation": "No consistent first-paint improvement for the simpler 1000-reply transcript across the tested variants."
+    },
+    "richChat": {
+      "switches": 80,
+      "replies": 1000,
+      "workload": "Paragraphs, lists and syntax-highlighted code. Four balanced blocks.",
+      "pairedMedianFirstPaintChangeMs": {
+        "mainReplaced": -4.75,
+        "mainRetained": -4.05
+      },
+      "observation": "One of the four blocks in each scenario was slower."
+    }
+  },
+  "remaining": [
+    "Full-package cold start and independent Windows 11 standard-user acceptance.",
+    "End-to-end latency on a user-initiated switch in the live app, including host-side history loading."
+  ]
+}

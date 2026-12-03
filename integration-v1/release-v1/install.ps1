@@ -11,6 +11,16 @@ $programs=if($ManagementShortcutDirectory){[IO.Path]::GetFullPath($ManagementSho
 if(-not $desktop -or -not $programs -or $desktop.TrimEnd('\') -ieq $programs.TrimEnd('\')){throw 'Desktop and management shortcut directories must be distinct.'}
 if(($ShortcutDirectory -or -not $InstallParent) -and -not (Test-Path -LiteralPath $desktop -PathType Container)){throw 'Shortcut directory must already exist.'}
 if((Test-Path -LiteralPath $programs) -and -not (Test-Path -LiteralPath $programs -PathType Container)){throw 'Management shortcut path must be a directory.'}
+function Move-InstallDirectory([string]$From,[string]$To) {
+  for($attempt=0;;$attempt++){
+    try{[IO.Directory]::Move($From,$To);return}
+    catch{
+      $code=$_.Exception.GetBaseException().HResult -band 0xffff
+      if($attempt -ge 5 -or $code -notin @(5,32,33) -or -not [IO.Directory]::Exists($From) -or (Test-Path -LiteralPath $To)){throw}
+      Start-Sleep -Milliseconds (200*($attempt+1))
+    }
+  }
+}
 # Keep the original directory so existing launchers and recovery records stay valid.
 $installationLayoutVersion='1.0.0'
 $destination=Join-Path $parent $installationLayoutVersion
@@ -88,9 +98,17 @@ if($Repair -or -not (Test-Path -LiteralPath $destination)){
       }
       [IO.File]::WriteAllText((Join-Path $staging 'stop.flag'),'stop')
       $backup=Join-Path $parent ('backup-repair-'+[guid]::NewGuid().ToString('N'))
-      [IO.Directory]::Move($destination,$backup)
+      Move-InstallDirectory $destination $backup
     }
-    try{[IO.Directory]::Move($staging,$destination)}catch{if($backup -and -not (Test-Path -LiteralPath $destination)){[IO.Directory]::Move($backup,$destination)};throw}
+    try{Move-InstallDirectory $staging $destination}
+    catch{
+      $promotionError=$_
+      if($backup -and -not (Test-Path -LiteralPath $destination)){
+        try{Move-InstallDirectory $backup $destination}
+        catch{throw ($promotionError.Exception.Message+'；恢复旧目录失败：'+$_.Exception.Message)}
+      }
+      throw
+    }
   }catch{throw ('安装未完成。目标：'+$destination+'；旧目录备份：'+$backup+'；暂存：'+$staging+'。'+$_.Exception.Message)}
 }
 $links=@()

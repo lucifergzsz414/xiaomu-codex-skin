@@ -45,6 +45,59 @@ function fixture(){
  return {root,parent,desktop,programs,packageFor,install,shortcut,cleanup};
 }
 
+// Hold the verified staged skin for reading without granting Windows delete sharing.
+function runWithStagingLock(f,source,{repair,releaseOnRetry}){
+ return JSON.parse(powershell(`
+  $env:PSModulePath="$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\\Modules;$env:ProgramFiles\\WindowsPowerShell\\Modules"
+  Import-Module Microsoft.PowerShell.Utility
+  $global:stagingLock=$null; $global:waits=0; $global:lockOpened=$false
+  function Get-FileHash([string]$LiteralPath,[string]$Algorithm){
+   $hash=Microsoft.PowerShell.Utility\\Get-FileHash -LiteralPath $LiteralPath -Algorithm $Algorithm
+   if([IO.Path]::GetFileName($LiteralPath) -eq 'skin.js' -and [IO.Path]::GetFileName([IO.Path]::GetDirectoryName($LiteralPath)) -like 'pending-*'){
+    $global:stagingLock=[IO.File]::Open($LiteralPath,'Open','Read','ReadWrite')
+    $global:lockOpened=$true
+   }
+   $hash
+  }
+  function Start-Sleep([int]$Milliseconds){
+   if($global:stagingLock){
+    $global:waits++
+    ${releaseOnRetry?'$global:stagingLock.Dispose(); $global:stagingLock=$null':''}
+   }
+   Microsoft.PowerShell.Utility\\Start-Sleep -Milliseconds $Milliseconds
+  }
+  $reason=$null
+  try{
+   $null=& ${quote(path.join(__dirname,'install.ps1'))} -SourceRoot ${quote(source)} -InstallParent ${quote(f.parent)} -ShortcutDirectory ${quote(f.desktop)} -ManagementShortcutDirectory ${quote(f.programs)} ${repair?'-Repair':''}
+  }catch{$reason=$_.Exception.Message}finally{if($global:stagingLock){$global:stagingLock.Dispose()}}
+  @{reason=$reason;waits=$global:waits;lockOpened=$global:lockOpened}|ConvertTo-Json -Compress`));
+}
+
+test('installation promotes verified bytes after a transient Windows staging lock',()=>{
+ const f=fixture();try{
+  const source=f.packageFor('1.0.6','1.0.0');
+  const result=runWithStagingLock(f,source,{repair:false,releaseOnRetry:true});
+  assert.ok(result.lockOpened,JSON.stringify(result));
+  assert.equal(result.reason,null);
+  assert.equal(result.waits,1);
+  assert.deepEqual(fs.readFileSync(path.join(f.parent,'1.0.0','skin.js')),fs.readFileSync(path.join(source,'skin.js')));
+ }finally{f.cleanup();}
+});
+
+test('a persistent Windows staging lock stops repair and restores the previous installation',()=>{
+ const f=fixture();try{
+  const old=f.packageFor('1.0.5','1.0.0'),{destination}=f.install(old);
+  const receipt=fs.readFileSync(path.join(f.parent,'installation.json'));
+  const result=runWithStagingLock(f,f.packageFor('1.0.6','1.0.0'),{repair:true,releaseOnRetry:false});
+  assert.match(result.reason,/pending-/);
+  assert.ok(result.lockOpened);
+  assert.equal(result.waits,5);
+  assert.deepEqual(fs.readFileSync(path.join(destination,'manifest.json')),fs.readFileSync(path.join(old,'manifest.json')));
+  assert.deepEqual(fs.readFileSync(path.join(destination,'skin.js')),fs.readFileSync(path.join(old,'skin.js')));
+  assert.deepEqual(fs.readFileSync(path.join(f.parent,'installation.json')),receipt);
+ }finally{f.cleanup();}
+});
+
 test('legacy 1.0.0 packages install with two Desktop shortcuts and the Programs manager',()=>{
  const f=fixture();try{
   const receipt=f.install(f.packageFor('1.0.0'));
