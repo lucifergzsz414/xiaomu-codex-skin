@@ -1,6 +1,6 @@
-# 小睦 Codex · 1.0.7
+# 小睦 Codex · 1.0.8
 
-浅绿界面、小睦首页、动态背景与五秒雨景片头。这版修复了新版 Codex 拆分界面资源后皮肤无法加载的问题。Microsoft Store Codex **26.1123.13983.0** 已实机确认皮肤正常加载，**26.1123.12889.0** 已通过静态兼容检测。构建编号为 **20261203-13983-v1.0.7**。
+浅绿界面、小睦首页、动态背景与五秒雨景片头。这版适配了 Microsoft Store Codex **26.1201.5006.0** 的资源索引和右键菜单，已实机确认皮肤正常加载。构建编号为 **20261206-5006-v1.0.8**。
 
 ## 开始使用
 
@@ -11,14 +11,14 @@
 
 ## 更新皮肤
 
-如果已经装好 1.0.3 至 1.0.6，在“小睦皮肤管理”里点“检查更新”→“下载并更新”，管理器会完成下载、校验和旧安装备份，更新后重新打开管理窗口。无需登录 GitHub 或安装额外命令行工具。
+如果已经装好 1.0.3 至 1.0.7，在“小睦皮肤管理”里点“检查更新”→“下载并更新”，管理器会完成下载、校验和旧安装备份，更新后重新打开管理窗口。无需登录 GitHub 或安装额外命令行工具。
 
 从 1.0.2 或更早版本升级时，关闭旧管理窗口，打开本包的 `skin\manage.vbs`，点“安装 / 修复”，一起换上修正后的更新程序。Codex 可以保持打开，运行中的任务会保留。
 
 更新后皮肤保持暂停，Codex 窗口和运行中的任务会保留。等手头工作结束，正常退出 Codex，再从桌面“小睦 Codex”打开即可用新版。管理器只在点击时检查更新。
 
-旧安装保存在 `backup-repair-*`。旧版下载：[1.0.6 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.6/xiaomu-codex-skin-20261203-6357-v1.0.6.zip) · [1.0.5 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.5/xiaomu-codex-skin-20261127-6357-v1.0.5.zip) · [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)。
+旧安装保存在 `backup-repair-*`。旧版下载：[1.0.7 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.7/xiaomu-codex-skin-20261203-13983-v1.0.7.zip) · [1.0.6 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.6/xiaomu-codex-skin-20261203-6357-v1.0.6.zip) · [1.0.5 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.5/xiaomu-codex-skin-20261127-6357-v1.0.5.zip) · [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)。
 
-管理窗口显示产品版本 1.0.7。手动更新备用命令见完整使用说明。
+管理窗口显示产品版本 1.0.8。手动更新备用命令见完整使用说明。
 
-[完整使用说明](skin/USAGE.md) · [本版改动与验证记录](skin/RELEASE-NOTES-1.0.7.md) · [独立环境指南](CLEAN-TEST-GUIDE.md) · [素材来源](skin/ASSET-SOURCES.md)
+[完整使用说明](skin/USAGE.md) · [本版改动与验证记录](skin/RELEASE-NOTES-1.0.8.md) · [独立环境指南](CLEAN-TEST-GUIDE.md) · [素材来源](skin/ASSET-SOURCES.md)

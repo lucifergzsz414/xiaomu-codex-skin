@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "candidateId": "20261206-5006-v1.0.8",
+  "validatedCodexVersion": "26.1201.5006.0",
+  "runtimeSourceCommit": "06eb88fbbcacdd6cf4adcf11a7d8d4cc35f3bb57",
+  "skinSHA256": "85a261cf01819e438c1625aecf142662afaad28f483a9f50123d4fd48980b583",
+  "engineSHA256": "9a8d3605255a8b8784d023b3b4a2f99dd78b71d01e495c1d0e884aa85637cda9",
+  "acceptance": {
+    "independentCleanWindowsVerified": false,
+    "standalonePackageColdStartVerified": false,
+    "installedHotUpdateVerified": false,
+    "liveCompatibilityVerified": true,
+    "realSearchAndMenuInteractionsVerified": false,
+    "realSearchInteractionsVerified": false,
+    "searchScopeMemoryUserConfirmed": false,
+    "realContextMenuInteractionsVerified": false,
+    "installedOpeningUserConfirmed": false,
+    "terminalVisualVerified": false,
+    "repositoryAccessApprovalVisualVerified": false,
+    "repositoryAccessApprovalActionVerified": false,
+    "commandExecutionApprovalVerified": false,
+    "fileDiffVerified": false
+  },
+  "localAcceptance": {
+    "scope": "Live runtime receipts on the local Windows installation before packaging. The owner approved the formal release of this candidate.",
+    "packageVersion": "26.1201.5006.0",
+    "status": "active",
+    "compatibility": "compatible",
+    "assetsChecked": 102,
+    "statusUtc": "2026-12-06T13:53:03.593Z",
+    "compatibilityCheckedUtc": "2026-12-06T11:53:58.779822Z",
+    "features": {
+      "core": true,
+      "sidebar": true,
+      "pages": true,
+      "panels": true,
+      "overlays": true,
+      "contextMenus": true
+    },
+    "ownerApprovedRelease": true
+  },
+  "syntheticSurfaceAcceptance": {
+    "scope": "The audited runtime passed the offline 5006 right-click regression with the observed Radix cache layout and original callbacks."
+  },
+  "remaining": [
+    "Cold start from a fresh installation of the final public package.",
+    "Installation and launch by a standard user on an independent Windows 11 machine."
+  ]
+}
