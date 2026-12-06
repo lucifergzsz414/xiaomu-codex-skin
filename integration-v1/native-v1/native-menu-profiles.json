@@ -39,6 +39,14 @@
       "nativeOpenIndex": 37,
       "disableIndex": 29,
       "popover": true
+    },
+    {
+      "layout": "codex-5006-radix",
+      "cacheLength": 175,
+      "nativeIndex": 5,
+      "closeIndex": 59,
+      "optionalItems": true,
+      "actionState": true
     }
   ]
 }

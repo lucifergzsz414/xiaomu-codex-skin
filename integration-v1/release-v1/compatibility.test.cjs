@@ -50,6 +50,47 @@ test('numeric Rspack imports are inspected as data without executing lazy source
  assert.equal(result.capabilities.contextMenus,false);
 }));
 
+test('numeric Rspack template loaders use literal chunk maps and matching parameters',()=>{
+ const file='webview/assets/100.aaaaaaaaaa.js';
+ const js='r.u=e=>`assets/async/${e}.${({200:"bbbbbbbbbb",300:"cccccccccc",400:"dddddddddd"})[e]}.js`;';
+ const css='r.miniCssF=e=>`assets/async/${({500:"eeeeeeeeeeee"})[e]}.css`;';
+ const imports='if(false){}else if(/^(500)$/.test(e))s[e]=0;else{load(r.u(e))};r.e(200);r.e(500);';
+ withArchive(rspack({[file]:js+css+imports}),archive=>{
+  const result=inspectArchive(archive,sampleContract);
+  assert.equal(result.core,true);
+  assert.equal(result.assetsChecked,5);
+ });
+ withArchive(rspack({[file]:js.replace('${e}','${e+0}')+css+imports}),archive=>{
+  assert.throws(()=>inspectArchive(archive,sampleContract),/Unsupported runtime loader/);
+ });
+ withArchive(rspack({[file]:js+css.replace('[e]','[other]')+imports}),archive=>{
+  assert.throws(()=>inspectArchive(archive,sampleContract),/Unsupported runtime CSS map/);
+ });
+
+ const runtimes=[js+css+imports,rspack()[file]];
+ for(const runtime of runtimes){
+  for(const malformed of [
+   runtime.replace('r.u=','obj.r.u='),
+   runtime.replace(/(\.js["`]);/,'$1+suffix;'),
+  ]){
+   assert.notEqual(malformed,runtime);
+   withArchive(rspack({[file]:malformed}),archive=>{
+    assert.throws(()=>inspectArchive(archive,sampleContract),/Unsupported runtime loader/);
+   });
+  }
+  for(const malformed of [
+   runtime.replace('r.miniCssF=','other_r.miniCssF='),
+   runtime.replace('r.miniCssF=','obj.r.miniCssF='),
+   runtime.replace(/(\.css["`]);/,'$1+suffix;'),
+  ]){
+   assert.notEqual(malformed,runtime);
+   withArchive(rspack({[file]:malformed}),archive=>{
+    assert.throws(()=>inspectArchive(archive,sampleContract),/Unsupported runtime CSS map/);
+   });
+  }
+ }
+});
+
 test('minified numeric exponent chunk IDs are normalized as bounded integers',()=>{
  const files=rspack();files['webview/assets/100.aaaaaaaaaa.js']=files['webview/assets/100.aaaaaaaaaa.js'].replace('200:"bbbbbbbbbb"','2e2:"bbbbbbbbbb"').replace('r.e(200)','r.e(2e2)');
  withArchive(files,archive=>assert.equal(inspectArchive(archive,sampleContract).core,true));

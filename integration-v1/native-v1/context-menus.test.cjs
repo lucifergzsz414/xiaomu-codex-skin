@@ -13,10 +13,10 @@ class Element {
  closest(){return null;} querySelector(){return null;} contains(n){return n===this||this.childNodes.includes(n);} append(...children){for(const c of children){c.parentNode=c.parentElement=this;this.childNodes.push(c);}} prepend(n){n.parentNode=n.parentElement=this;this.childNodes.unshift(n);} remove(){this.isConnected=false;}
  getBoundingClientRect(){return {left:0,bottom:20,width:100,height:20};} focus(){}
 }
-function setup({legacy=profile(Legacy),variants=[profile(x)],type=x,decoys=[],badCache=false}={}) {
+function setup({legacy=profile(Legacy),variants=[profile(x)],type=x,decoys=[],badCache=false,fixtureProfile}={}) {
  const listeners={contextmenu:[],keydown:[]},frames=[],host=new Element(),menus=[],events=[],queries={seed:0,menus:0};
  let calls=0,closeCalls=0;const closeArguments=[];
- const activeProfile=type===Legacy?legacy:variants[0]||profile(type);
+ const activeProfile=fixtureProfile??(type===Legacy?legacy:variants[0]||profile(type));
  const {cacheLength:length,nativeIndex,closeIndex}=activeProfile;
  const cache=Array(length).fill(null);cache[nativeIndex]=true;cache[closeIndex]=(...args)=>{closeArguments.push(args);closeCalls++;menu.memoizedState.next.memoizedState=null;};
  const menu={type,memoizedProps:{children:{props:{}},items:[]},flags:0,updateQueue:{memoCache:{data:[cache]}},child:null,return:null};
@@ -48,7 +48,7 @@ test('structural menu layouts share one DOM read per aggregate sync and open che
  f.skin.clear();
 });
 
-test('five empty menu layouts probe a stable seed once, then perform no Fiber traversal across repeated syncs',()=>{
+test('empty menu layouts probe a stable seed once, then perform no Fiber traversal across repeated syncs',()=>{
  const f=setup({legacy:null,variants:registry.profiles});f.skin.sync();
  const first=f.fiberReads;assert.ok(first>0);
  for(let round=0;round<100;round++)f.skin.sync();
@@ -103,9 +103,9 @@ test('aggregate menu snapshots refresh between calls and retain native replay an
  assert.equal(f.listeners.contextmenu.length,0);assert.equal(f.listeners.keydown.length,0);
 });
 
-test('structural layouts cover old menus and both 6357 implementations without version or hash pins',()=>{
+test('reviewed structural layouts have no version or hash pins',()=>{
  assert.equal(registry.schema,2);
- assert.deepEqual(registry.profiles.map(p=>p.cacheLength),[143,98,98,171,80]);
+ assert.deepEqual(registry.profiles.map(p=>p.cacheLength),[143,98,98,171,80,175]);
  for(const profile of registry.profiles)assert.equal(Object.keys(profile).some(k=>/sha256|functionLength|appVersion/.test(k)),false);
 });
 
@@ -235,6 +235,29 @@ test('nonconfigurable disableNative preserves the original menu',async()=>{
 test('6357 Radix layout selects 171 slots and its original close callback',async()=>{
  function Updated(){return 'disableNative showContextMenu contextmenu getItems onCloseAutoFocus useState( useState( useState(';}
  const f=setup({type:Updated,legacy:null,variants:[profile(Updated,'codex-6357-radix')]});await ready(f);assert.equal(f.skin.inspect().ready,true);assert.equal(f.open().prevented,true);f.flushFrames();assert.equal(f.events.length,1);f.skin.clear();assert.equal(f.closeCalls,1);assert.equal(f.menu.memoizedProps.disableNative,undefined);
+});
+
+test('5006 Radix converts a right-click with the observed cache layout and original callbacks',async()=>{
+ function Updated(){return 'disableNative showContextMenu contextmenu getItems onCloseAutoFocus useState( useState( useState(';}
+ const fixtureProfile={cacheLength:175,nativeIndex:5,closeIndex:59,actionState:true};
+ const f=setup({type:Updated,legacy:null,variants:registry.profiles,fixtureProfile});
+ const onSelect=()=>{},items=[{id:'copy',onSelect}],getItems=async()=>items;
+ delete f.menu.memoizedProps.items;
+ f.menu.memoizedProps.getItems=getItems;
+ f.menu.memoizedState.memoizedState=null;
+ await ready(f);
+ assert.equal(f.skin.inspect().ready,true);
+ assert.equal(f.open().prevented,true);
+ assert.equal(f.menu.memoizedState.memoizedState,undefined);
+ f.flushFrames();
+ assert.equal(f.events.length,1);
+ f.menus.push(f.host);f.skin.sync();
+ assert.equal(f.skin.inspect().styled,1);
+ f.skin.clear();
+ assert.deepEqual(f.closeArguments,[[false]]);
+ assert.equal(f.menu.memoizedProps.disableNative,undefined);
+ assert.equal(f.menu.memoizedProps.getItems,getItems);
+ assert.equal((await f.menu.memoizedProps.getItems())[0].onSelect,onSelect);
 });
 
 test('a visible native menu retains its workspace even when its component cannot be converted',()=>{

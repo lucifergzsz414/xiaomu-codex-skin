@@ -70,7 +70,16 @@ function inspectArchive(archive,contract){
    if(!roots.length)throw Error('No supported runtime assets');
    let wave=roots.map(file=>read(file,entries.get(file)));
    const loaders=[];
-   for(const source of wave)for(const match of source.matchAll(/([A-Za-z_$][\w$]*)\.u=([A-Za-z_$][\w$]*)=>"assets\/async\/"\+\2\+"\."\+\(\{([^}]+)\}\)\[\2\]\+"\.js"/g))loaders.push({source,owner:match[1],body:match[3]});
+   // Rspack emits literal URL maps using concatenation or template literals.
+   const loaderPatterns=[
+    {js:/(?<![\w$.#])([A-Za-z_$][\w$]*)\.u=([A-Za-z_$][\w$]*)=>"assets\/async\/"\+\2\+"\."\+\(\{([^}]+)\}\)\[\2\]\+"\.js"(?=[,;]|$)/g,
+     css:'\\.miniCssF=([A-Za-z_$][\\w$]*)=>"assets/async/"\\+\\(\\{([^}]+)\\}\\)\\[\\1\\]\\+"\\.css"'},
+    {js:/(?<![\w$.#])([A-Za-z_$][\w$]*)\.u=([A-Za-z_$][\w$]*)=>`assets\/async\/\$\{\2\}\.\$\{\(\{([^}]+)\}\)\[\2\]\}\.js`(?=[,;]|$)/g,
+     css:'\\.miniCssF=([A-Za-z_$][\\w$]*)=>`assets/async/\\$\\{\\(\\{([^}]+)\\}\\)\\[\\1\\]\\}\\.css`'},
+   ];
+   for(const source of wave)for(const {js,css} of loaderPatterns){
+    for(const match of source.matchAll(js))loaders.push({source,owner:match[1],body:match[3],css});
+   }
    if(loaders.length!==1)throw Error('Unsupported runtime loader');
    const loader=loaders[0],escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
    function numericMap(body){
@@ -82,7 +91,7 @@ function inspectArchive(archive,contract){
     }return result;
    }
    const jsMap=numericMap(loader.body);
-   const cssPattern=new RegExp(escape(loader.owner)+'\\.miniCssF=([A-Za-z_$][\\w$]*)=>"assets/async/"\\+\\(\\{([^}]+)\\}\\)\\[\\1\\]\\+"\\.css"','g');
+   const cssPattern=new RegExp('(?<![\\w$.#])'+escape(loader.owner)+loader.css+'(?=[,;]|$)','g');
    const cssMatches=[...loader.source.matchAll(cssPattern)];if(cssMatches.length!==1)throw Error('Unsupported runtime CSS map');
    const cssMap=numericMap(cssMatches[0][2]);
    // This finite numeric-only regex is loader metadata, not JavaScript code.
