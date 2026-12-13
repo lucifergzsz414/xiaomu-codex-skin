@@ -63,7 +63,8 @@
         "disableNative"
       ],
       [
-        "showContextMenu"
+        "showContextMenu",
+        "window.showNativeContextMenu"
       ]
     ]
   }

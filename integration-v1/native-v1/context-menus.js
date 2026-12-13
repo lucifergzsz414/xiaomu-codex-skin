@@ -92,7 +92,8 @@ function createContextMenuSkin(options={}) {
     if(layout.popover?typeof props.trigger!=='function':!props.children?.props)return false;
     if(!sourceMatches.has(type)){
       const source=Function.prototype.toString.call(type);
-      sourceMatches.set(type,(source.match(/\buseState\)?\s*\(/g)||[]).length===(layout.popover?1:layout.actionState?3:2)&&['disableNative','showContextMenu','contextmenu','getItems','onCloseAutoFocus'].every(token=>source.includes(token))&&(!layout.popover||['openOnPointerDown','"popover"','"system"'].every(token=>source.includes(token))));
+      const bridge=layout.nativeWindowBridge?'window.showNativeContextMenu':'showContextMenu';
+      sourceMatches.set(type,(source.match(/\buseState\)?\s*\(/g)||[]).length===(layout.popover?1:layout.actionState?3:2)&&['disableNative',bridge,'contextmenu','getItems','onCloseAutoFocus'].every(token=>source.includes(token))&&(!layout.popover||['openOnPointerDown','"popover"','"system"'].every(token=>source.includes(token))));
     }
     if(!sourceMatches.get(type)||!state(fiber))return false;
     verified.add(type);ready=true;return true;

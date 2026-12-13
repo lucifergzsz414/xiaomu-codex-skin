@@ -47,6 +47,15 @@
       "closeIndex": 59,
       "optionalItems": true,
       "actionState": true
+    },
+    {
+      "layout": "codex-2770-radix",
+      "cacheLength": 177,
+      "nativeIndex": 5,
+      "closeIndex": 59,
+      "optionalItems": true,
+      "actionState": true,
+      "nativeWindowBridge": true
     }
   ]
 }

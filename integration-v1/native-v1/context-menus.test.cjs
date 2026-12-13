@@ -105,7 +105,7 @@ test('aggregate menu snapshots refresh between calls and retain native replay an
 
 test('reviewed structural layouts have no version or hash pins',()=>{
  assert.equal(registry.schema,2);
- assert.deepEqual(registry.profiles.map(p=>p.cacheLength),[143,98,98,171,80,175]);
+ assert.deepEqual(registry.profiles.map(p=>p.cacheLength),[143,98,98,171,80,175,177]);
  for(const profile of registry.profiles)assert.equal(Object.keys(profile).some(k=>/sha256|functionLength|appVersion/.test(k)),false);
 });
 
@@ -258,6 +258,28 @@ test('5006 Radix converts a right-click with the observed cache layout and origi
  assert.equal(f.menu.memoizedProps.disableNative,undefined);
  assert.equal(f.menu.memoizedProps.getItems,getItems);
  assert.equal((await f.menu.memoizedProps.getItems())[0].onSelect,onSelect);
+});
+
+test('2770 Radix preserves actions, removes decorations on cancel and restores the trigger on cleanup',async()=>{
+ function Updated(){return 'disableNative window.showNativeContextMenu contextmenu getItems onCloseAutoFocus useState( useState( useState(';}
+ function WrongBridge(){return 'disableNative showContextMenu contextmenu getItems onCloseAutoFocus useState( useState( useState(';}
+ const fixtureProfile={cacheLength:177,nativeIndex:5,closeIndex:59,actionState:true};
+ const fixture=type=>setup({type,legacy:null,variants:registry.profiles,fixtureProfile});
+ const other=fixture(WrongBridge);await ready(other);
+ assert.equal(other.open().prevented,undefined);other.skin.clear();
+ const f=fixture(Updated),props=f.menu.memoizedProps,action=()=>{};
+ delete props.items;
+ const getItems=props.getItems=()=>[{id:'copy',submenu:[{onSelect:action}]}];
+ await ready(f);
+ assert.equal(f.open().prevented,true);f.flushFrames();
+ f.menus.push(f.host);f.skin.sync();
+ assert.equal(f.skin.hasOpenMenu(),true);assert.equal(f.skin.inspect().styled,1);
+ assert.equal(props.getItems()[0].submenu[0].onSelect,action);
+ f.menu.memoizedState.next.memoizedState=null;f.menus.length=0;f.skin.sync();
+ assert.equal(f.skin.hasOpenMenu(),false);assert.equal(f.skin.inspect().styled,0);
+ f.menu.memoizedState.next.memoizedState='dropdown';f.skin.clear();
+ assert.deepEqual(f.closeArguments,[[false]]);
+ assert.equal(props.getItems,getItems);assert.equal(Object.hasOwn(props,'disableNative'),false);
 });
 
 test('a visible native menu retains its workspace even when its component cannot be converted',()=>{

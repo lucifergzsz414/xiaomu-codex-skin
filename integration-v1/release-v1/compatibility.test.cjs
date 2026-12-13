@@ -91,6 +91,34 @@ test('numeric Rspack template loaders use literal chunk maps and matching parame
  }
 });
 
+test('2770 resolves explicit sibling chunks alongside the async map without executing them',()=>{
+ const root='webview/assets/100.aaaaaaaaaa.js';
+ const direct='webview/assets/361296.a7e8c9d0e0.js';
+ const branch='361296===e?`assets/${e}.a7e8c9d0e0.js`:';
+ const runtime='r.u=e=>'+branch+'314===e?`assets/${e}.1234567890.js`:`assets/async/${e}.${({200:"bbbbbbbbbb",300:"cccccccccc",400:"dddddddddd"})[e]}.js`,r.miniCssF=e=>`assets/async/${({500:"eeeeeeeeeeee"})[e]}.css`;if(false){}else if(/^(500)$/.test(e))s[e]=0;else{load(r.u(e))};r.e(361296);r.e(200);r.e(500);';
+ const files=rspack({[root]:runtime,[direct]:'throw Error("never execute");r.e(314);','webview/assets/314.1234567890.js':'disableNative showContextMenu'});
+ withArchive(files,archive=>{
+  const result=inspectArchive(archive,sampleContract);
+  assert.equal(result.mode,'compatible');
+  assert.equal(result.assetsChecked,6);
+ });
+ for(const invalid of [branch.replace('===e','===x'),branch.replace('${e}','${e+1}'),branch.replace('assets/','assets/../'),branch+branch,branch.replace('361296','200'),branch.replace('a7e8c9d0e0','1111111111')]){
+  withArchive({...files,[root]:runtime.replace(branch,invalid)},archive=>assert.throws(()=>inspectArchive(archive,sampleContract),/runtime/));
+ }
+ const missing={...files};delete missing[direct];
+ for(const bad of [missing,{...missing,'webview/assets/async/361296.a7e8c9d0e0.js':files[direct]}]){
+  withArchive(bad,archive=>assert.throws(()=>inspectArchive(archive,sampleContract),/runtime chunk/));
+ }
+});
+
+test('2770 requires the native bridge and disableNative in the same asset',()=>{
+ const menus=sources=>assessSources(sources,productionContract).capabilities.contextMenus;
+ assert.equal(menus(['disableNative window.showNativeContextMenu']),true);
+ assert.equal(menus(['disableNative','window.showNativeContextMenu']),false);
+ assert.equal(menus(['disableNative other.showNativeContextMenu']),false);
+ assert.equal(menus(['disableNative showContextMenu']),true);
+});
+
 test('minified numeric exponent chunk IDs are normalized as bounded integers',()=>{
  const files=rspack();files['webview/assets/100.aaaaaaaaaa.js']=files['webview/assets/100.aaaaaaaaaa.js'].replace('200:"bbbbbbbbbb"','2e2:"bbbbbbbbbb"').replace('r.e(200)','r.e(2e2)');
  withArchive(files,archive=>assert.equal(inspectArchive(archive,sampleContract).core,true));

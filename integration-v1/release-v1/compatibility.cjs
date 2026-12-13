@@ -74,11 +74,12 @@ function inspectArchive(archive,contract){
    const loaderPatterns=[
     {js:/(?<![\w$.#])([A-Za-z_$][\w$]*)\.u=([A-Za-z_$][\w$]*)=>"assets\/async\/"\+\2\+"\."\+\(\{([^}]+)\}\)\[\2\]\+"\.js"(?=[,;]|$)/g,
      css:'\\.miniCssF=([A-Za-z_$][\\w$]*)=>"assets/async/"\\+\\(\\{([^}]+)\\}\\)\\[\\1\\]\\+"\\.css"'},
-    {js:/(?<![\w$.#])([A-Za-z_$][\w$]*)\.u=([A-Za-z_$][\w$]*)=>`assets\/async\/\$\{\2\}\.\$\{\(\{([^}]+)\}\)\[\2\]\}\.js`(?=[,;]|$)/g,
+    // Some shared chunks are explicitly routed to assets/ before the async fallback.
+    {js:/(?<![\w$.#])([A-Za-z_$][\w$]*)\.u=([A-Za-z_$][\w$]*)=>(?<direct>(?:(?:0|[1-9]\d*)===\2\?`assets\/\$\{\2\}\.[a-f0-9]{8,64}\.js`:)*)`assets\/async\/\$\{\2\}\.\$\{\(\{([^}]+)\}\)\[\2\]\}\.js`(?=[,;]|$)/g,
      css:'\\.miniCssF=([A-Za-z_$][\\w$]*)=>`assets/async/\\$\\{\\(\\{([^}]+)\\}\\)\\[\\1\\]\\}\\.css`'},
    ];
    for(const source of wave)for(const {js,css} of loaderPatterns){
-    for(const match of source.matchAll(js))loaders.push({source,owner:match[1],body:match[3],css});
+    for(const match of source.matchAll(js))loaders.push({source,owner:match[1],body:match.at(-1),direct:match.groups?.direct||'',css});
    }
    if(loaders.length!==1)throw Error('Unsupported runtime loader');
    const loader=loaders[0],escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -90,7 +91,11 @@ function inspectArchive(archive,contract){
      result.set(id,pair[2]);
     }return result;
    }
-   const jsMap=numericMap(loader.body);
+   const jsMap=numericMap(loader.body),direct=new Map();
+   for(const [,id,hash] of loader.direct.matchAll(/(\d+)===[^.]+\.([a-f0-9]+)\.js`:/g)){
+    if(!Number.isSafeInteger(Number(id))||direct.has(id)||jsMap.has(id)||direct.size+jsMap.size>=100000)throw Error('Ambiguous runtime chunk map');
+    direct.set(id,hash);
+   }
    const cssPattern=new RegExp('(?<![\\w$.#])'+escape(loader.owner)+loader.css+'(?=[,;]|$)','g');
    const cssMatches=[...loader.source.matchAll(cssPattern)];if(cssMatches.length!==1)throw Error('Unsupported runtime CSS map');
    const cssMap=numericMap(cssMatches[0][2]);
@@ -111,11 +116,12 @@ function inspectArchive(archive,contract){
      if(!Number.isSafeInteger(Number(id)))throw Error('Invalid runtime chunk ID');
      const rows=numericFiles.get(id)||[];if(rows.length>1)throw Error('Ambiguous runtime chunk');
      if(rows.length===1){
-      const row=rows[0];if(seen.has(row.file))continue;
-      if(jsMap.get(id)!==row.hash||row.file!=='webview/assets/async/'+id+'.'+row.hash+'.js')throw Error('Mismatched runtime chunk');
+      const row=rows[0];if(seen.has(row.file)&&!direct.has(id))continue;
+      const folder=direct.has(id)?'webview/assets/':'webview/assets/async/';
+      if((direct.get(id)??jsMap.get(id))!==row.hash||row.file!==folder+id+'.'+row.hash+'.js')throw Error('Mismatched runtime chunk');
       const source=read(row.file,row.entry);if(source!==null)wave.push(source);
      }else{
-      if(jsMap.has(id)||!cssOnly.test(id)||!cssMap.has(id))throw Error('Missing runtime chunk');
+      if(direct.has(id)||jsMap.has(id)||!cssOnly.test(id)||!cssMap.has(id))throw Error('Missing runtime chunk');
       const file='webview/assets/async/'+cssMap.get(id)+'.css';if(!entries.has(file))throw Error('Missing runtime CSS chunk');read(file,entries.get(file));
      }
     }

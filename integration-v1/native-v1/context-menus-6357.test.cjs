@@ -26,6 +26,19 @@ const archiveChecks=[
    '[et,en]=(0,s.useState)(null)','er=(0,s.useRef)(null)','ei=(0,s.useRef)(void 0)','useLayoutEffect','useEffect','"popover"','"system"',
   ]],
  },
+ ...[
+  ['26.1209.2770.0','897228.23e5da3446.js'],
+  ['26.1209.5187.0','897228.632c8444fa.js'],
+ ].map(([version,menuFile])=>({
+  version,
+  archive:resources+version+'_x64__2p2nqsd0c76g0/app/resources/webview.asar',
+  radix:[menuFile,'t:function(e){let t,n,P,L,w,M,U,k,F,','mUDD:',[
+   '(0,i.c)(177)','disableNative:eo','children:er','getItems:en','n=!eo','window.showNativeContextMenu','ee[5]=n','ee[59]=W','e0=(0,f.K)(W)','onOpenChange:e0','else eF(null),eE?.(!1),eX.current?.abort()',
+   'l.useLayoutEffect(P,L)','eX=l.useRef(null)','[eB,eV]=l.useState(null)','eH=l.useRef(void 0)','onCloseAutoFocus:eJ','"contextmenu"',
+  ]],
+  // Sidebar rows now reference the Radix component directly.
+  sidebar:['30084.4465d3da80.js','f=n("rmk3")','f.t,{menuShortcuts:!0,getItems:p,preserveBrowserContextMenu:!0','dataAttributes:h.rW.sidebarThreadRow('],
+ })),
 ];
 function readAsset(archive,file){
  const fd=fs.openSync(archive,'r');
@@ -46,7 +59,7 @@ function readAsset(archive,file){
 const validatedVersion=process.env.XIAOMU_CODEX_VALIDATED_VERSION;
 const activeChecks=validatedVersion?archiveChecks.filter(({version})=>version===validatedVersion):archiveChecks;
 assert.ok(activeChecks.length,'No native menu archive fixture for Store Codex '+validatedVersion);
-for(const {version,archive:installed,radix,popover} of activeChecks){
+for(const {version,archive:installed,radix,popover,sidebar} of activeChecks){
  const build=version.split('.')[2];
  const supplied=process.env['XIAOMU_CODEX_'+build+'_ASAR'];
  const archive=supplied||installed;
@@ -63,7 +76,14 @@ for(const {version,archive:installed,radix,popover} of activeChecks){
   assert.equal((menu.match(/\buseState\)?\s*\(/g)||[]).length,3);
   assert.ok(source.includes('data-radix-menu-content'));
  });
- test('Store '+build+' native HTML popover uses original opener and stable DOM anchors',()=>{
+ if(sidebar)test('Store '+build+' sidebar thread rows use the inspected Radix module',()=>{
+  const [file,...tokens]=sidebar;
+  const source=readAsset(archive,'webview/assets/async/'+file);
+  for(const token of tokens)assert.ok(source.includes(token),token);
+  const menu=readAsset(archive,'webview/assets/async/'+radix[0]);
+  assert.ok(menu.lastIndexOf('rmk3:',menu.indexOf(radix[1]))>=0);
+ });
+ if(popover)test('Store '+build+' native HTML popover uses original opener and stable DOM anchors',()=>{
   const [file,start,stop,getItems,tokens=[
    '(0,o.c)(80)','disableNative:R','trigger:z','openOnPointerDown:$','showContextMenu','S[29]=R','S[21]=h','S[12]=g','S[37]=w','[et,en]=(0,a.useState)(null)','er=(0,a.useRef)(null)','el=(0,a.useRef)(void 0)','useLayoutEffect','useEffect','"popover"','"system"',
   ]]=popover;
