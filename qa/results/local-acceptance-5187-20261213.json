@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "candidateId": "20261213-5187-v1.0.9",
+  "validatedCodexVersion": "26.1209.5187.0",
+  "runtimeSourceCommit": "22b0f83b7a0d8b2e41c700f63bef1a5f9cbd5059",
+  "skinSHA256": "c99515f8f94f14e8749a1f37aca4bcc82b06ddee6ddedc06f729e1bc6e2f9c24",
+  "engineSHA256": "9a8d3605255a8b8784d023b3b4a2f99dd78b71d01e495c1d0e884aa85637cda9",
+  "acceptance": {
+    "independentCleanWindowsVerified": false,
+    "standalonePackageColdStartVerified": false,
+    "installedHotUpdateVerified": false,
+    "liveCompatibilityVerified": false,
+    "realSearchAndMenuInteractionsVerified": false,
+    "realSearchInteractionsVerified": false,
+    "searchScopeMemoryUserConfirmed": false,
+    "realContextMenuInteractionsVerified": false,
+    "installedOpeningUserConfirmed": false,
+    "terminalVisualVerified": false,
+    "repositoryAccessApprovalVisualVerified": false,
+    "repositoryAccessApprovalActionVerified": false,
+    "commandExecutionApprovalVerified": false,
+    "fileDiffVerified": false
+  },
+  "localAcceptance": {
+    "scope": "Read-only inspection of the installed Microsoft Store renderer archive. No live 5187 session was started.",
+    "packageVersion": "26.1209.5187.0",
+    "compatibility": "compatible",
+    "assetsChecked": 115,
+    "features": {
+      "core": true,
+      "sidebar": true,
+      "pages": true,
+      "panels": true,
+      "overlays": true,
+      "contextMenus": true
+    },
+    "previousBuildFirstApply": {
+      "packageVersion": "26.1209.2770.0",
+      "atUtc": "2026-12-13T01:07:11.267Z",
+      "launchToFirstApplyMs": 11264,
+      "targetFailureCount": 0,
+      "targetTimeoutCount": 0
+    }
+  },
+  "syntheticSurfaceAcceptance": {
+    "scope": "Offline right-click fixtures cover native actions and menu dismissal. The sidebar and Radix layout assertions also passed on the 5187 archive."
+  },
+  "remaining": [
+    "Live window, search and context menu interaction on Codex 5187.",
+    "Cold start of the final package.",
+    "Installation and launch as a standard user on a separate Windows 11 system."
+  ]
+}
