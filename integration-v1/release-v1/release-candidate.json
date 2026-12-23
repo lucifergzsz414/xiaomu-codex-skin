@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "candidateId": "20261213-5187-v1.0.9",
-  "releaseLabel": "1.0.9",
+  "candidateId": "20261223-9514-v1.0.10",
+  "releaseLabel": "1.0.10",
   "releaseChannel": "stable",
-  "runtimeVersion": "1.0.9",
-  "validatedCodexVersion": "26.1209.5187.0",
-  "skinSHA256": "c99515f8f94f14e8749a1f37aca4bcc82b06ddee6ddedc06f729e1bc6e2f9c24",
-  "engineSHA256": "9a8d3605255a8b8784d023b3b4a2f99dd78b71d01e495c1d0e884aa85637cda9",
-  "localAcceptanceSHA256": "bee3b2ba0d724b2ff02d152681e8d95fe83306c758394e4d4f7c9e37861d9d10",
-  "localAcceptancePath": "qa/results/local-acceptance-5187-20261213.json",
-  "sourceTestCount": 468
+  "runtimeVersion": "1.0.10",
+  "validatedCodexVersion": "26.1215.9514.0",
+  "skinSHA256": "d42dec820961d34f91c784d82eed5c4048572c098f3fd970574afb9b48c6b372",
+  "engineSHA256": "46b99fd290a81fc347a347efbb5a5f77c13f53fda753e977ba26b20330933a8d",
+  "localAcceptanceSHA256": "2a34d3c65fde3a3a37b1e94e119515a31c224cd148cf5b4a65523391530d0255",
+  "localAcceptancePath": "qa/results/local-acceptance-9514-20261223.json",
+  "sourceTestCount": 492
 }
