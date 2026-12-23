@@ -56,6 +56,16 @@
       "optionalItems": true,
       "actionState": true,
       "nativeWindowBridge": true
+    },
+    {
+      "layout": "codex-9514-radix",
+      "cacheLength": 218,
+      "nativeIndex": 5,
+      "closeIndex": 64,
+      "optionalItems": true,
+      "actionState": true,
+      "nativeWindowBridge": true,
+      "anchorState": true
     }
   ]
 }

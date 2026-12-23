@@ -13,7 +13,7 @@ copy(path.join(project,'preview-v6/assets/q-idle.png'),'manager-portrait.png','3
 copy(path.join(root,'USAGE.md'),'USAGE.md');
 copy(path.join(root,'xiaomu.ico'),'xiaomu.ico');
 copy(path.join(root,'../native-v1/native-skin.js'),'skin.js',release.skinSHA256);
-copy(path.join(project,'research/internet-angel/windows/scripts/common-windows.ps1'),'common-windows.ps1','288af44b5c2d4b6f855f48676a3df7ea439d954e7e369ba270658bdbde23c84b');
+copy(path.join(project,'research/internet-angel/windows/scripts/common-windows.ps1'),'common-windows.ps1','191746a6f3febd6c576e8db5ddfeaf3bd644d7fbfd878b474aba3c9bc3178b36');
 copy(path.join(project,'research/internet-angel/windows/scripts/config-utf8.ps1'),'config-utf8.ps1','3a9ff2daf1cf998a9e1b7bb443845f2fc1f60df8c02171fbde3f8d12e9be3f75');
 copy(path.join(project,'research/internet-angel/LICENSE'),'LICENSE-upstream.txt');
 if(files['engine.cjs']!==release.engineSHA256)throw Error('Release source changed: engine.cjs');

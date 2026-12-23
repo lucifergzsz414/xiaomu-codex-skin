@@ -22,21 +22,26 @@ function Test-ControlPackage([string]$Root) {
   }
   return $manifest
 }
+function Test-ControlActivePage($Status) {
+  $pages=$Status.activePages
+  return $Status.status -is [string] -and $Status.status -ceq 'active' -and ($pages -is [int] -or $pages -is [long]) -and $pages -gt 0
+}
 function Get-ControlRuntime([string]$Root) {
-  $status=$null
-  try{$status=Get-Content -LiteralPath (Join-Path $Root 'status.json') -Raw -Encoding utf8 | ConvertFrom-Json}catch{}
   $busy=$false;$handle=$null
   try{$handle=[IO.File]::Open((Join-Path $Root 'session.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)}catch [IO.IOException]{$busy=$true}finally{if($handle){$handle.Dispose()}}
-  $fresh=$false
-  if($status.atUtc){try{$age=([datetime]::UtcNow-[datetime]::Parse($status.atUtc).ToUniversalTime()).TotalSeconds;$fresh=$age -ge -5 -and $age -lt 20}catch{}}
   if(Test-Path -LiteralPath (Join-Path $Root 'stop.flag')){
     if($busy){return 'stopping'}
     try{$last=Get-Content -LiteralPath (Join-Path $Root 'control-state.json') -Raw -Encoding utf8|ConvertFrom-Json;if($last.action -ceq 'Restore'){return 'restored'}}catch{}
     return 'paused'
   }
   if(-not $busy){return 'stopped'}
-  if(-not $fresh){return 'checking'}
-  if($status.status -ceq 'active' -and $status.activePages -gt 0){return 'active'}
+  try{
+    $status=Get-Content -LiteralPath (Join-Path $Root 'status.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    $age=([datetime]::UtcNow-[datetime]::Parse($status.atUtc).ToUniversalTime()).TotalSeconds
+  }catch{return 'checking'}
+  if($age -lt -5 -or $age -ge 20){return 'checking'}
+  if(Test-ControlActivePage $status){return 'active'}
+  if([string]$status.status -eq 'active'){return 'checking'}
   return [string]$status.status
 }
 function Start-ControlManager([string]$Root) {

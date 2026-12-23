@@ -63,7 +63,7 @@ async function exerciseEngineLoop(t,{failAfterApply=false,ownerProbeError=null,s
  const root=fs.mkdtempSync(path.join(__dirname,'.engine-loop-test-'));
  t.after(()=>{for(const name of fs.readdirSync(root))fs.unlinkSync(path.join(root,name));fs.rmdirSync(root);});
  const identity=host();let ownerChecks=0,polls=0,connections=0,closed=0;
- const calls=[],delays=[];
+ const calls=[],delays=[],heartbeats=[];
  const contract='{}';
  const state={ready:true,painted:false,paintOnApply:true,style:null,applies:0,cleanups:0};
  const renderer=vm.createContext({state,window:{},document:{
@@ -75,7 +75,7 @@ async function exerciseEngineLoop(t,{failAfterApply=false,ownerProbeError=null,s
  }});
  fs.writeFileSync(path.join(root,'manifest.json'),JSON.stringify({version:'test'}));
  fs.writeFileSync(path.join(root,'skin.js'),`
-  state.applies++;state.painted=state.paintOnApply;state.style={isConnected:true};
+  state.applies++;state.painted=state.paintOnApply;state.style={isConnected:true,sheet:{disabled:false,cssRules:[{}],media:{mediaText:''}}};
   window.__XIAOMU_NATIVE_SKIN_V1__={inspect:()=>({active:true}),cleanup(){
    state.cleanups++;state.painted=false;state.style=null;delete window.__XIAOMU_NATIVE_SKIN_V1__;
   }};
@@ -107,7 +107,9 @@ async function exerciseEngineLoop(t,{failAfterApply=false,ownerProbeError=null,s
  const localFs={...fs,existsSync(file){if(file===path.join(root,'stop.flag')){if(failAfterApply&&state.applies)throw Object.assign(Error('fixture session failure'),{code:'SESSION_PROBE_FAILED'});return delays.length>=stopAfter;}return fs.existsSync(file);},statSync(file,options){if(file.endsWith(path.join('resources','app.asar')))return {size:10n,mtimeNs:0n};return fs.statSync(file,options);}};
  const context={module:{exports:{}},__dirname:root,Buffer,URL,AbortSignal,WebSocket:FakeWebSocket,console,
   process:{pid:444,argv:['node','engine',Buffer.from(JSON.stringify(identity)).toString('base64')],kill(pid,signal){assert.equal(pid,identity.pid);assert.equal(signal,0);if(ownerProbeError)throw Object.assign(Error('fixture owner probe'),{code:ownerProbeError});}},
-  setTimeout(callback,delay){if(delay<4000){delays.push(delay);return setTimeout(callback,0);}return setTimeout(callback,delay);},clearTimeout,
+  setTimeout(callback,delay){if(delay<4000){
+   const {status,activePages}=JSON.parse(fs.readFileSync(path.join(root,'status.json'),'utf8'));
+   heartbeats.push([status,activePages]);delays.push(delay);return setTimeout(callback,0);}return setTimeout(callback,delay);},clearTimeout,
   fetch:async()=>{
    const page={id:'fixture',type:'page',url:'app://codex/thread',webSocketDebuggerUrl:'ws://127.0.0.1:9335/devtools/page/fixture'};
    const targets=onPoll(++polls,state,page)??[page];
@@ -123,7 +125,7 @@ async function exerciseEngineLoop(t,{failAfterApply=false,ownerProbeError=null,s
  };
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'engine.cjs'),'utf8')+'\nmodule.exports.testRun=run;',context);
  await context.module.exports.testRun();
- return {polls,ownerChecks,applied:state.applies>0,closed:closed===connections,connections,cleanups:state.cleanups,calls,delays,
+ return {polls,ownerChecks,applied:state.applies>0,closed:closed===connections,connections,cleanups:state.cleanups,calls,delays,heartbeats,
   exitCode:context.process.exitCode,status:JSON.parse(fs.readFileSync(path.join(root,'status.json'),'utf8')),events:JSON.parse(fs.readFileSync(path.join(root,'session-events.json'),'utf8'))};
 }
 
@@ -162,12 +164,16 @@ test('an owned runtime survives an unpainted navigation gap at the recovery cade
 });
 
 test('an installed runtime uses the recovery cadence until the palette is painted',async(t)=>{
- const result=await exerciseEngineLoop(t,{stopAfter:2,onPoll(poll,state){
+ const result=await exerciseEngineLoop(t,{stopAfter:4,onPoll(poll,state){
   if(poll===1)state.paintOnApply=false;
   if(poll===2)state.painted=true;
+  if(poll===3)state.style.isConnected=false;
+  if(poll===4)state.style.isConnected=true;
  }});
- assert.deepEqual(result.delays,[1500,3000]);
- assert.deepEqual(result.calls.map(call=>call.kind),['workspace','ownership','apply','status','cleanup']);
+ const waiting=['waiting-for-native-workspace',0],active=['active',1];
+ assert.deepEqual(result.heartbeats,[waiting,active,waiting,active]);
+ assert.deepEqual(result.delays,[1500,3000,1500,3000]);
+ assert.deepEqual(result.calls.map(call=>call.kind),['workspace','ownership','apply','status','status','status','cleanup']);
 });
 
 test('a lost apply reply keeps the cleanup obligation through stop and reattachment',async(t)=>{

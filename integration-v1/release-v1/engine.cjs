@@ -192,7 +192,7 @@ function summarizeOpeningPlayer(player){
  const {state,reason}=player||{};
  return typeof state==='string'&&state&&typeof reason==='string'?{state,reason}:null;
 }
-const compatibilityNoticeSource=`if(window[key].capabilities){const labels={sidebar:'侧栏图标',pages:'页面装饰',panels:'终端与文件面板',overlays:'搜索与弹窗',contextMenus:'右键菜单'};const disabled=Object.keys(labels).filter(k=>window[key].capabilities[k]===false);if(disabled.length){const note=document.createElement('div');note.setAttribute('role','status');note.setAttribute('data-xiaomu-compatibility-notice','');note.style.cssText='position:fixed;bottom:12px;right:12px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px;border:1px solid #bed0b4;border-radius:12px;background:#fbfcf6;color:#2e4939;font:13px/1.5 sans-serif;z-index:100';const text=document.createElement('span');text.textContent='小睦皮肤已加载；'+disabled.map(k=>labels[k]).join('、')+'暂时保留原样。';const close=document.createElement('button');close.type='button';close.textContent='知道了';close.style.cssText='margin-left:8px;color:inherit;background:transparent;border:0;cursor:pointer';close.onclick=()=>note.remove();note.append(text,close);document.body.append(note);window[key].notice=note;}};`;
+const compatibilityNoticeSource=`if(window[key].capabilities){const labels={sidebar:'侧栏图标',pages:'页面装饰',panels:'终端与文件面板',overlays:'搜索与弹窗',contextMenus:'右键菜单'};const disabled=Object.keys(labels).filter(k=>window[key].capabilities[k]===false);if(disabled.length){const note=document.createElement('div');note.setAttribute('role','status');note.setAttribute('data-xiaomu-compatibility-notice','');note.style.cssText='position:fixed;bottom:12px;right:12px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px;border:1px solid #bed0b4;border-radius:12px;background:#fbfcf6;color:#2e4939;font:13px/1.5 sans-serif;z-index:100';const text=document.createElement('span');text.textContent=(result.painted?'小睦皮肤已加载；':'小睦皮肤兼容提示：')+disabled.map(k=>labels[k]).join('、')+'暂时保留原样。';const close=document.createElement('button');close.type='button';close.textContent='知道了';close.style.cssText='margin-left:8px;color:inherit;background:transparent;border:0;cursor:pointer';close.onclick=()=>note.remove();note.append(text,close);document.body.append(note);window[key].notice=note;}};`;
 function applyExpression(bundle,token,capabilities=null,guardianSource='',captionSource='',opening=null){
  const validHost=opening?.eligible===true&&typeof opening.hostKey==='string'&&/^[a-f0-9]{64}$/.test(opening.hostKey);
  const waitForForeground=opening?.waitForForeground===true;
@@ -206,7 +206,8 @@ function applyExpression(bundle,token,capabilities=null,guardianSource='',captio
  const captionSetup=captionSource?'window[key].captionContrast=('+captionSource+');':'';
  return `(() => {
   const key=${JSON.stringify(marker)},token=${JSON.stringify(token)};
-  if(window[key])return {owned:window[key].token===token,active:!!window.__XIAOMU_NATIVE_SKIN_V1__,painted:${activeExpression}};
+  const painted=inspected=>(${hasOwnedSkin.toString()})(document,window,token,inspected)&&${activeExpression};
+  if(window[key])return {owned:window[key].token===token,active:!!window.__XIAOMU_NATIVE_SKIN_V1__,painted:painted()};
   if(window.__XIAOMU_NATIVE_SKIN_V1__||document.querySelector('#xiaomu-native-style-v1,html[data-xiaomu-native-skin]'))return {owned:false,conflict:true};
   const openingCheck=${openingContext?(waitForForeground?openingForegroundProbe:openingTargetProbe):'null'};
   window[key]={token,capabilities:${JSON.stringify(capabilities)},opening:${openingSetup}};
@@ -215,9 +216,9 @@ function applyExpression(bundle,token,capabilities=null,guardianSource='',captio
    ${guardianSetup}${captionSetup}${bundle}
    ;window[key].runtime=window.__XIAOMU_NATIVE_SKIN_V1__;
    window[key].style=document.getElementById?.('xiaomu-native-style-v1')||null;
-   ${compatibilityNoticeSource}
    const inspected=window.__XIAOMU_NATIVE_SKIN_V1__?.inspect();
-   const result={owned:true,active:!!window.__XIAOMU_NATIVE_SKIN_V1__,painted:${activeExpression},parts:inspected?.decoratedParts||[]};
+   const result={owned:true,active:!!window.__XIAOMU_NATIVE_SKIN_V1__,painted:painted(inspected),parts:inspected?.decoratedParts||[]};
+   if(result.active){${compatibilityNoticeSource}}
    ${openingReport}
    return result;
   }catch(e){window[key]?.guardianCompatibility?.cleanup();window[key]?.captionContrast?.cleanup();window[key]?.notice?.remove();window.__XIAOMU_NATIVE_SKIN_V1__?.cleanup();delete window[key];throw e;}
@@ -269,18 +270,26 @@ function checkWorkspace(document,window,diagnose){
 }
 const eligible='('+checkWorkspace.toString()+')(document,window,false)';
 const workspaceProbe='('+checkWorkspace.toString()+')(document,window,true)';
-function hasOwnedSkin(document,window,token){try{
+function hasOwnedSkin(document,window,token,inspected){try{
  const owned=window.__XIAOMU_INSTALLED_SESSION_V1__,runtime=window.__XIAOMU_NATIVE_SKIN_V1__;
  return typeof token==='string'&&!!token&&owned?.token===token&&owned.runtime===runtime&&
-  typeof runtime?.inspect==='function'&&typeof runtime.cleanup==='function'&&runtime.inspect()?.active===true&&
+  typeof runtime?.inspect==='function'&&typeof runtime.cleanup==='function'&&(inspected??runtime.inspect())?.active===true&&
   !!owned.style?.isConnected&&document.getElementById('xiaomu-native-style-v1')===owned.style&&document.head.contains(owned.style);
 }catch{return false;}}
-function managedEligibility(token){return '(('+hasOwnedSkin.toString()+')(document,window,'+JSON.stringify(token)+')||('+eligible+'))';}
+function managedEligibility(token){return '('+managedStatus(token)+').ready';}
 const ownedExpression=token=>`window[${JSON.stringify(marker)}]?.token===${JSON.stringify(token)}`;
-const activeExpression=`document.documentElement?.getAttribute?.('data-xiaomu-native-skin')==='v1'`;
+// Check the retained inline sheet without forcing a computed-style read.
+function paletteActive(document,window){
+ const sheet=window.__XIAOMU_INSTALLED_SESSION_V1__.style.sheet;
+ if(!sheet||sheet.disabled||!sheet.cssRules.length||document.documentElement.getAttribute('data-xiaomu-native-skin')!=='v1')return false;
+ const media=sheet.media.mediaText;
+ return !media||window.matchMedia(media).matches;
+}
+const activeExpression='('+paletteActive.toString()+')(document,window)';
 function managedStatus(token){return `(() => {
  const owned=${ownedExpression(token)};
- return {ready:${managedEligibility(token)},owned,active:owned&&${activeExpression},installed:owned&&!!window.__XIAOMU_NATIVE_SKIN_V1__};
+ const retained=(${hasOwnedSkin.toString()})(document,window,${JSON.stringify(token)});
+ return {ready:retained||(${eligible}),owned,active:retained&&${activeExpression},installed:owned&&!!window.__XIAOMU_NATIVE_SKIN_V1__};
 })()`;}
 function verifyIdentity(root,identity,compatibility){
  const verifier=path.join(root,'owner-check.exe');
@@ -390,7 +399,7 @@ async function run(){
        startupTiming.mark('firstEligibleMs');phase='ownership';
        owned=await startupTiming.timeAsync(phase,()=>evaluate(c,ownedExpression(token)));
        if(owned){
-        ({active,installed:hasRuntime}=await startupTiming.timeAsync(phase,()=>evaluate(c,`({active:${activeExpression},installed:!!window.__XIAOMU_NATIVE_SKIN_V1__})`)));
+        ({ready,owned,active,installed:hasRuntime}=await startupTiming.timeAsync(phase,()=>evaluate(c,probe)));
        }
       }
      }

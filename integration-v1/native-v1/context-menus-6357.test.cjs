@@ -26,6 +26,18 @@ const archiveChecks=[
    '[et,en]=(0,s.useState)(null)','er=(0,s.useRef)(null)','ei=(0,s.useRef)(void 0)','useLayoutEffect','useEffect','"popover"','"system"',
   ]],
  },
+ {
+  version:'26.1215.9514.0',
+  archive:resources+'26.1215.9514.0_x64__2p2nqsd0c76g0/app/resources/webview.asar',
+  states:5,
+  radix:['245081.21c3b50baa.js','t:function(e){let t,n,x,b,L,P,w,M,U,','mUDD:',[
+   '(0,r.c)(218)','nativeLink:ei','disableNative:el','children:ea','getItems:eo','n=!el','window.showNativeContextMenu','en[5]=n',
+   '[ex,eb]=l.useState()','[ej,eX]=l.useState(),[eB,eV]=l.useState','[eH,eW]=l.useState(null)','data-context-menu-open',
+   'l.useLayoutEffect(x,b)','l.useLayoutEffect(L,P)','eY=l.useRef(null),ez=l.useRef(null),[eZ,eq]=l.useState(null),eQ=l.useRef(void 0)',
+   'eo&&null!=ej?ej:','en[64]=W','e8=h.K(W)','onOpenChange:e8','else eV(null),eC?.(!1),eY.current?.abort()','onCloseAutoFocus:eg','"contextmenu"',
+  ]],
+  sidebar:['948336.1647b88045.js','g=n("rmk3")','g.t,{menuShortcuts:!0,getItems:v,preserveBrowserContextMenu:!0','dataAttributes:h.r.sidebarThreadRow('],
+ },
  ...[
   ['26.1209.2770.0','897228.23e5da3446.js'],
   ['26.1209.5187.0','897228.632c8444fa.js'],
@@ -59,7 +71,7 @@ function readAsset(archive,file){
 const validatedVersion=process.env.XIAOMU_CODEX_VALIDATED_VERSION;
 const activeChecks=validatedVersion?archiveChecks.filter(({version})=>version===validatedVersion):archiveChecks;
 assert.ok(activeChecks.length,'No native menu archive fixture for Store Codex '+validatedVersion);
-for(const {version,archive:installed,radix,popover,sidebar} of activeChecks){
+for(const {version,archive:installed,radix,popover,sidebar,states=3} of activeChecks){
  const build=version.split('.')[2];
  const supplied=process.env['XIAOMU_CODEX_'+build+'_ASAR'];
  const archive=supplied||installed;
@@ -73,7 +85,7 @@ for(const {version,archive:installed,radix,popover,sidebar} of activeChecks){
   assert.ok(at>0&&end>at);
   const menu=source.slice(at,end);
   for(const token of tokens)assert.ok(menu.includes(token),token);
-  assert.equal((menu.match(/\buseState\)?\s*\(/g)||[]).length,3);
+  assert.equal((menu.match(/\buseState\)?\s*\(/g)||[]).length,states);
   assert.ok(source.includes('data-radix-menu-content'));
  });
  if(sidebar)test('Store '+build+' sidebar thread rows use the inspected Radix module',()=>{

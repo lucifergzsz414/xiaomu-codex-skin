@@ -225,6 +225,8 @@ try{
     catch{if(@(Get-UiRows).Count -gt 0){return};Start-Sleep -Milliseconds 250}
   }
   if(-not $lock){throw 'Another skin session is ending.'}
+  # Retire a previous heartbeat before inspecting compatibility for this session.
+  Save-State 'checking'
   Complete-PendingCompatibilityUpdate
   $failureStage='compatibility'
   $compatibility=Get-Compatibility

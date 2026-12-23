@@ -18,11 +18,22 @@ const bundle=outputs.get('native-skin.js');
 assert.equal(typeof bundle,'string');
 const configLine=bundle.match(/const config = (\{[^\r\n]+\});/);
 assert.ok(configLine,'The build contains its native renderer configuration');
-const {css}=JSON.parse(configLine[1]);
+const config=JSON.parse(configLine[1]);
+const {css}=config;
 const portrait=fs.readFileSync(path.resolve(__dirname,'../../preview-v6/assets/q-idle.png'));
 const portraitUri='data:image/png;base64,'+portrait.toString('base64');
 const portraitHash='34a7ab3cc5d4f64d9c84a51080a738903f6b210ef3dfdb31faf0a29b88971522';
 const hash=data=>createHash('sha256').update(data).digest('hex');
+
+test('the bundle uses only the reviewed menu registry',()=>{
+  const inputs=JSON.parse(outputs.get('build-manifest.json')).inputs.map(input=>path.basename(input.path));
+  assert.ok(inputs.includes('native-menu-profiles.json'));
+  assert.ok(!inputs.includes('native-menu-contract.json'));
+  assert.equal(fs.existsSync(path.join(__dirname,'native-menu-contract.json')),false);
+  assert.deepEqual(config.nativeMenus,require('./native-menu-profiles.json').profiles);
+  assert.equal(Object.hasOwn(config,'nativeMenu'),false);
+  assert.equal(/\bconfig\.nativeMenu\b/.test(bundle),false);
+});
 
 test('native CSS stores the pinned portrait only once',()=>{
   assert.equal(css.split(portraitUri).length-1,1);

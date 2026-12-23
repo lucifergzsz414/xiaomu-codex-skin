@@ -24,27 +24,25 @@ SOFTWARE.
 */
 /* Opt into the structurally matched native component's own DOM fallback. Original
    items, async preparation, actions, submenus and Radix behavior stay native. */
-function createContextMenuSkin(options={}) {
-  if (!options.contract && Array.isArray(config.nativeMenus)) {
-    const profiles = [config.nativeMenu, ...config.nativeMenus].filter(Boolean);
-    const unique = [...new Map(profiles.map(profile => [profile.layout, profile])).values()];
-    if (unique.length) {
-      // Each structural layout owns its reversible records and listeners.
-      // An upgrade may keep an older menu module alongside the new chunk.
-      const skins = unique.map(contract => createContextMenuSkin({...options, contract}));
-      return {
-        sync(){
-          const snapshot=document.documentElement.getAttribute('data-xiaomu-native-skin')==='v1'
-            ? {seed:document.querySelector('[data-app-action-sidebar-thread-row]'),menus:[...document.querySelectorAll('[role="menu"][data-radix-menu-content], [data-native-menu-surface] [role="menu"]')]} : null;
-          for(const skin of skins)skin.sync(snapshot);
-        }, reset(){for(const skin of skins)skin.reset();},
-        clear(){for(const skin of skins)skin.clear();}, hasOpenMenu(){const menus=[...document.querySelectorAll('[role="menu"][data-radix-menu-content], [data-native-menu-surface] [role="menu"]')];return skins.some(skin=>skin.hasOpenMenu(menus));},
-        inspect(){const rows=skins.map(skin=>skin.inspect());return Object.fromEntries(['ready','converted','styled','switches','replays','resets','fallbacks'].map(key=>[key,key==='ready'?rows.some(row=>row.ready):rows.reduce((sum,row)=>sum+row[key],0)]));}
-      };
-    }
-  }
-  const contract=options.contract||config.nativeMenu, records=new Map(), marks=new Map(), verified=new WeakSet(), sourceMatches=new WeakMap(), forwarded=new WeakSet(), seedFibers=new WeakMap();
-  const layout=contract;
+function createContextMenuSkin() {
+  // Old and new menu modules can coexist. Keep one set of listeners per layout.
+  const layouts=new Map(config.nativeMenus.map(profile=>[profile.layout,profile]));
+  const skins=Array.from(layouts.values(),createMenuLayoutSkin);
+  const menuNodes=()=>[...document.querySelectorAll('[role="menu"][data-radix-menu-content], [data-native-menu-surface] [role="menu"]')];
+  return {
+    sync(){
+      const snapshot=document.documentElement.getAttribute('data-xiaomu-native-skin')==='v1'
+        ? {seed:document.querySelector('[data-app-action-sidebar-thread-row]'),menus:menuNodes()} : null;
+      for(const skin of skins)skin.sync(snapshot);
+    },
+    reset(){for(const skin of skins)skin.reset();},
+    clear(){for(const skin of skins)skin.clear();},
+    hasOpenMenu(){const menus=menuNodes();return skins.some(skin=>skin.hasOpenMenu(menus));},
+    inspect(){const rows=skins.map(skin=>skin.inspect());return Object.fromEntries(['ready','converted','styled','switches','replays','resets','fallbacks'].map(key=>[key,key==='ready'?rows.some(row=>row.ready):rows.reduce((sum,row)=>sum+row[key],0)]));}
+  };
+}
+function createMenuLayoutSkin(layout) {
+  const records=new Map(), marks=new Map(), verified=new WeakSet(), sourceMatches=new WeakMap(), forwarded=new WeakSet(), seedFibers=new WeakMap();
   let stopped=false, generation=0, ready=false;
   const activity={switches:0,replays:0,resets:0,fallbacks:0};
   function current(fiber){
@@ -90,10 +88,13 @@ function createContextMenuSkin(options={}) {
     if(descriptor?!descriptor.configurable:!Object.isExtensible(props))return false;
     if(!('items'in props||typeof props.getItems==='function'))return false;
     if(layout.popover?typeof props.trigger!=='function':!props.children?.props)return false;
+    if(layout.anchorState&&props.trigger!==undefined&&props.trigger!=='contextmenu')return false;
     if(!sourceMatches.has(type)){
       const source=Function.prototype.toString.call(type);
       const bridge=layout.nativeWindowBridge?'window.showNativeContextMenu':'showContextMenu';
-      sourceMatches.set(type,(source.match(/\buseState\)?\s*\(/g)||[]).length===(layout.popover?1:layout.actionState?3:2)&&['disableNative',bridge,'contextmenu','getItems','onCloseAutoFocus'].every(token=>source.includes(token))&&(!layout.popover||['openOnPointerDown','"popover"','"system"'].every(token=>source.includes(token))));
+      const stateCount=layout.anchorState?5:layout.popover?1:layout.actionState?3:2;
+      const anchorMatches=!layout.anchorState||source.includes('data-context-menu-open')&&source.includes('nativeLink');
+      sourceMatches.set(type,anchorMatches&&(source.match(/\buseState\)?\s*\(/g)||[]).length===stateCount&&['disableNative',bridge,'contextmenu','getItems','onCloseAutoFocus'].every(token=>source.includes(token))&&(!layout.popover||['openOnPointerDown','"popover"','"system"'].every(token=>source.includes(token))));
     }
     if(!sourceMatches.get(type)||!state(fiber))return false;
     verified.add(type);ready=true;return true;
@@ -112,19 +113,34 @@ function createContextMenuSkin(options={}) {
     // that branch, while switching between them avoids React's eager bailout.
     return Array.isArray(value)?value.slice():layout?.optionalItems&&value==null?(value===undefined?null:undefined):value;
   }
+  function isRef(hook){
+    const ref=hook?.memoizedState;
+    return ref!==null&&typeof ref==='object'&&'current' in ref;
+  }
   function state(fiber){
-    const h=fiber?.memoizedState;
+    // The anchor layout stores a separate state before the items/mode pair.
+    const first=fiber?.memoizedState,h=layout.anchorState?first?.next:first;
     if(layout?.popover){
       const firstRef=h?.next,lastRef=firstRef?.next,effect=lastRef?.next,cleanup=effect?.next;
       const value=h?.memoizedState;
-      return cache(fiber)&&typeof h?.queue?.dispatch==='function'&&(value===null||value&&['system','popover'].includes(value.kind))&&firstRef?.memoizedState&&'current'in firstRef.memoizedState&&lastRef?.memoizedState&&'current'in lastRef.memoizedState&&typeof effect?.memoizedState?.create==='function'&&typeof cleanup?.memoizedState?.create==='function'?h:null;
+      return cache(fiber)&&typeof h?.queue?.dispatch==='function'&&(value===null||value&&['system','popover'].includes(value.kind))&&isRef(firstRef)&&isRef(lastRef)&&typeof effect?.memoizedState?.create==='function'&&typeof cleanup?.memoizedState?.create==='function'?h:null;
     }
-    const firstRef=h?.next?.next?.next,following=firstRef?.next;
+    const afterMode=h?.next?.next;
+    let firstRef=afterMode?.next;
+    if(layout.anchorState){
+      const anchor=afterMode,firstEffect=anchor?.next,secondEffect=firstEffect?.next,controller=secondEffect?.next;
+      if(typeof first?.queue?.dispatch!=='function'||typeof anchor?.queue?.dispatch!=='function'||
+         !(anchor.memoizedState===null||anchor.memoizedState?.nodeType===1)||
+         typeof firstEffect?.memoizedState?.create!=='function'||typeof secondEffect?.memoizedState?.create!=='function'||
+         !isRef(controller))return null;
+      firstRef=controller.next;
+    }
+    const following=firstRef?.next;
     // 2228 tracks the active asynchronous menu action between its two refs.
     // Its additional action-state hook is part of the structural layout.
     if(layout?.actionState&&(!(following?.memoizedState===null||typeof following?.memoizedState==='string')||typeof following?.queue?.dispatch!=='function'))return null;
     const lastRef=layout?.actionState?following?.next:following;
-    return cache(fiber)&&(Array.isArray(h?.memoizedState)||layout.optionalItems&&h?.memoizedState==null)&&typeof h?.queue?.dispatch==='function'&&(h.next?.memoizedState===null||['native','dropdown'].includes(h.next?.memoizedState))&&typeof h.next.queue?.dispatch==='function'&&typeof h.next.next?.memoizedState?.create==='function'&&firstRef?.memoizedState&&'current'in firstRef.memoizedState&&lastRef?.memoizedState&&'current'in lastRef.memoizedState?h:null;
+    return cache(fiber)&&(Array.isArray(h?.memoizedState)||layout.optionalItems&&h?.memoizedState==null)&&typeof h?.queue?.dispatch==='function'&&(h.next?.memoizedState===null||['native','dropdown'].includes(h.next?.memoizedState))&&typeof h.next.queue?.dispatch==='function'&&(layout.anchorState||typeof afterMode?.memoizedState?.create==='function')&&isRef(firstRef)&&isRef(lastRef)?h:null;
   }
   function restore(record){
     if(layout.popover)return;
@@ -139,8 +155,11 @@ function createContextMenuSkin(options={}) {
     for(const [node,header]of marks)unmark(node,header);
     const dispatches=new Set();
     for(const record of records.values()){
-      const f=current(record.fiber),close=cache(f)?.[layout.closeIndex];
-      if((layout.popover?f?.memoizedState?.memoizedState?.kind==='popover':f?.memoizedState?.next?.memoizedState==='dropdown')&&typeof close==='function')layout.popover?close():close(false);
+      const f=current(record.fiber),hook=state(f);
+      if(layout.popover?hook?.memoizedState?.kind==='popover':hook?.next?.memoizedState==='dropdown'){
+        const close=cache(f)[layout.closeIndex];
+        layout.popover?close():close(false);
+      }
       restore(record);if(!layout.popover&&f&&hostNode(f))dispatches.add(record.dispatch);
     }
     records.clear();
@@ -151,7 +170,7 @@ function createContextMenuSkin(options={}) {
   function emit(node,keyboard,init){const event=keyboard?new KeyboardEvent('keydown',init):new MouseEvent('contextmenu',init);forwarded.add(event);try{node.dispatchEvent(event);}finally{forwarded.delete(event);}}
   function onOpen(event){
     const keyboard=event.type==='keydown';
-    if(stopped||forwarded.has(event)||!contract||event.defaultPrevented||document.documentElement.getAttribute('data-xiaomu-native-skin')!=='v1')return;
+    if(stopped||forwarded.has(event)||event.defaultPrevented||document.documentElement.getAttribute('data-xiaomu-native-skin')!=='v1')return;
     if(keyboard&&(event.key!=='ContextMenu'&&!(event.key==='F10'&&event.shiftKey)||event.altKey||event.ctrlKey||event.metaKey))return;
     const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
     if(!target||target.closest('input,textarea,select,[contenteditable="true"],.monaco-editor,.cm-editor,[data-codex-terminal],canvas,video'))return;
@@ -198,7 +217,8 @@ function createContextMenuSkin(options={}) {
       const fresh=current(fiber),root=hostNode(fresh),node=atPath(root,path);
       // Compiler memo-cache writes can be visible during a concurrent render,
       // before DOM event handlers commit. Wait for the real trigger/state swap.
-      const committed=!host.isConnected||(fresh?.memoizedState!==hook&&fresh?.memoizedState?.memoizedState!==initialItems);
+      const freshHook=state(fresh);
+      const committed=freshHook&&(!host.isConnected||(freshHook!==hook&&freshHook.memoizedState!==initialItems));
       if(committed&&cache(fresh)?.[layout.nativeIndex]===false&&node?.isConnected){
         record.pending=false;
         if(keyboard)node.focus?.({preventScroll:true});
@@ -219,14 +239,13 @@ function createContextMenuSkin(options={}) {
     requestAnimationFrame(replay);
   }
   function sync(snapshot){
-    if(stopped||!contract)return;
-    if(document.documentElement.getAttribute('data-xiaomu-native-skin')!=='v1'){reset();return;}
-    const seed=snapshot?snapshot.seed:document.querySelector('[data-app-action-sidebar-thread-row]');
+    if(stopped)return;
+    if(!snapshot){reset();return;}
+    const {seed,menus:nativeMenus}=snapshot;
     const seedFiber=seed?.[Object.keys(seed).find(key=>key.startsWith('__reactFiber'))],probed=!!seedFiber&&seedFibers.get(seed)===seedFiber;
     // An unchanged sidebar host needs no repeated Fiber walk. Opening a menu
     // still resolves and validates its current component in onOpen.
     if(seed&&!probed){verify(component(seed));if(seedFiber)seedFibers.set(seed,seedFiber);else seedFibers.delete(seed);}
-    const nativeMenus=snapshot?snapshot.menus:[...document.querySelectorAll('[role="menu"][data-radix-menu-content], [data-native-menu-surface] [role="menu"]')];
     if(probed&&!nativeMenus.length&&!marks.size&&!records.size)return;
     const menus=nativeMenus.filter(node=>{const f=component(node);verify(f);return f&&verified.has(f.type)&&(layout.popover?f.memoizedState?.memoizedState?.kind==='popover':f.memoizedProps?.disableNative===true);});
     for(const [node,header]of marks)if(!menus.includes(node))unmark(node,header);
@@ -241,19 +260,20 @@ function createContextMenuSkin(options={}) {
     if(stopped)return false;
     // Surface retention observes native menus; decorating or converting one
     // still requires the stricter component checks above.
-    if((menus||[...document.querySelectorAll('[role="menu"][data-radix-menu-content], [data-native-menu-surface] [role="menu"]')]).some(node=>{
+    if(menus.some(node=>{
       if(!node.isConnected||node.getAttribute('data-state')==='closed'||node.closest('[hidden],[inert],[aria-hidden="true"]'))return false;
       const popover=node.closest('[popover]');if(popover&&!popover.matches(':popover-open'))return false;
       const style=getComputedStyle(node);if(style.display==='none'||style.visibility!=='visible')return false;
       const box=node.getBoundingClientRect();return box.width>0&&box.height>0;
     }))return true;
     for(const record of records.values()){
-      const fiber=current(record.fiber);if(!fiber||!hostNode(fiber)||!state(fiber))continue;
+      const fiber=current(record.fiber);if(!fiber||!hostNode(fiber))continue;
+      const hook=state(fiber);if(!hook)continue;
       if(layout.popover){
         // Native open/close updates this ref before React commits the portal.
-        const active=fiber.memoizedState.next.memoizedState.current;
+        const active=hook.next.memoizedState.current;
         if(active?.kind==='popover'&&active.controller?.signal?.aborted===false)return true;
-      }else if(record.pending||fiber.memoizedState.next.memoizedState!==null)return true;
+      }else if(record.pending||hook.next.memoizedState!==null)return true;
     }
     return false;
   }

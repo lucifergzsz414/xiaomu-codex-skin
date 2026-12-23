@@ -16,7 +16,7 @@ function Read-Runtime($Root){
   if(-not $busy){return 'stopped'}
   $status=Get-Content -LiteralPath (Join-Path $Root 'status.json') -Raw|ConvertFrom-Json
   $age=([datetime]::UtcNow-[datetime]::Parse($status.atUtc).ToUniversalTime()).TotalSeconds
-  if($status.status -ceq 'active' -and $status.activePages -gt 0 -and $age -ge -5 -and $age -lt 20){return 'active'}
+  if((Test-ControlActivePage $status) -and $age -ge -5 -and $age -lt 20){return 'active'}
   return 'checking'
 }
 function Prior-Passed($Name,$Candidate,$RunId){
