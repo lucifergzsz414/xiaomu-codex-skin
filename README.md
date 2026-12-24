@@ -4,9 +4,9 @@
 
 打开时有五秒的雨景片头，首页也做了能循环播放的窗边动画。聊天、终端、文件对比和快捷键都可以照常用，平时怎么用 Codex，现在还怎么用。
 
-**当前正式版 1.0.9**
+**当前正式版 1.0.10**
 
-[下载安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.9/xiaomu-codex-skin-20261213-5187-v1.0.9.zip) · [发布说明](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/tag/v1.0.9) · [日常使用与反馈](docs/BETA-TRYOUT.md) · [设计说明](docs/DESIGN.md) · [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)
+[下载安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.10/xiaomu-codex-skin-20261224-6710-v1.0.10.zip) · [发布说明](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/tag/v1.0.10) · [日常使用与反馈](docs/BETA-TRYOUT.md) · [设计说明](docs/DESIGN.md) · [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)
 
 ## 一分钟看看
 
@@ -25,7 +25,7 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| 系统与客户端 | Windows x64，Microsoft Store Codex **26.1209.5187.0** 已通过组件检测，**26.1209.2770.0** 已确认加载 |
+| 系统与客户端 | Windows x64，Microsoft Store Codex **26.1218.5643.0 和 26.1218.6710.0** 已通过启动入口和六项组件检测 |
 | Node.js | **22 或更高版本**，安装在默认目录 `C:\Program Files\nodejs` |
 | Codex 外观 | 在 Codex 原生设置中选择**浅色主题** |
 
@@ -39,21 +39,21 @@
 
 ## 更新皮肤
 
-**使用 1.0.3 至 1.0.8 的用户**，在「小睦皮肤管理」里点“检查更新”→“下载并更新”。管理器会下载正式版、校验安装包并备份旧安装，完成后重新打开管理窗口；无需登录 GitHub，也不用安装 `gh`。
+**使用 1.0.3 至 1.0.9 的用户**，在「小睦皮肤管理」里点“检查更新”→“下载并更新”。管理器会下载正式版、校验安装包并备份旧安装，完成后重新打开管理窗口；无需登录 GitHub，也不用安装 `gh`。
 
-**使用 1.0.2 或更早版本的用户**，下载并完整解压 1.0.9，关闭旧管理窗口，再打开新包的 `skin\manage.vbs`，点“安装 / 修复”，一起换上修正后的更新程序。Codex 可以保持打开，运行中的任务会保留。
+**使用 1.0.2 或更早版本的用户**，下载并完整解压 1.0.10，关闭旧管理窗口，再打开新包的 `skin\manage.vbs`，点“安装 / 修复”，一起换上修正后的更新程序。Codex 可以保持打开，运行中的任务会保留。
 
 更新时 Codex 和运行中的任务可以保持打开，完成后皮肤处于暂停状态。等手头工作结束，正常退出 Codex，再从桌面「小睦 Codex」打开即可用新版。管理器只在点击按钮时联网检查。
 
-旧版下载：[1.0.8 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.8/xiaomu-codex-skin-20261206-5006-v1.0.8.zip) · [1.0.7 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.7/xiaomu-codex-skin-20261203-13983-v1.0.7.zip) · [1.0.6 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.6/xiaomu-codex-skin-20261203-6357-v1.0.6.zip) · [1.0.5 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.5/xiaomu-codex-skin-20261127-6357-v1.0.5.zip) · [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)。
+旧版下载：[1.0.9 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.9/xiaomu-codex-skin-20261213-5187-v1.0.9.zip) · [1.0.8 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.8/xiaomu-codex-skin-20261206-5006-v1.0.8.zip) · [1.0.7 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.7/xiaomu-codex-skin-20261203-13983-v1.0.7.zip) · [1.0.6 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.6/xiaomu-codex-skin-20261203-6357-v1.0.6.zip) · [1.0.5 安装包](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases/download/v1.0.5/xiaomu-codex-skin-20261127-6357-v1.0.5.zip) · [全部发布](https://github.com/lucifergzsz414/xiaomu-codex-skin/releases)。
 
-需要手动更新时，备用命令和恢复步骤见 [完整使用说明](integration-v1/release-v1/USAGE.md)。管理窗口显示产品版本 1.0.9。
+需要手动更新时，备用命令和恢复步骤见 [完整使用说明](integration-v1/release-v1/USAGE.md)。管理窗口显示产品版本 1.0.10。
 
-这次修复了新版 Codex 更新后提示“界面结构已变化”的问题，也适配了侧栏对话的右键菜单。如果商店更新后自动打开了原版窗口，等任务完成后退出，再从桌面「小睦 Codex」打开。[1.0.9 更新说明](integration-v1/release-v1/RELEASE-NOTES-1.0.9.md)
+这次修复了更新后找不到启动入口或提示“界面结构已变化”的问题，也适配了 5643 和 6710 的侧栏右键菜单。如果商店更新后自动打开了原版窗口，等任务完成后退出，再从桌面「小睦 Codex」打开。[1.0.10 更新说明](integration-v1/release-v1/RELEASE-NOTES-1.0.10.md)
 
 ## 从源码构建
 
-日常使用直接下载上面的 Release 安装包即可。需要自行构建时，可使用 [1.0.9 标签源码](https://github.com/lucifergzsz414/xiaomu-codex-skin/tree/v1.0.9)，在 Windows 下准备 Node.js 22+、Windows PowerShell 和系统自带的 .NET Framework C# 编译器，在仓库根目录依次执行：
+日常使用直接下载上面的 Release 安装包即可。需要自行构建时，可使用 [1.0.10 标签源码](https://github.com/lucifergzsz414/xiaomu-codex-skin/tree/v1.0.10)，在 Windows 下准备 Node.js 22+、Windows PowerShell 和系统自带的 .NET Framework C# 编译器，在仓库根目录依次执行：
 
 ```powershell
 node .\integration-v1\native-v1\build-native.cjs
