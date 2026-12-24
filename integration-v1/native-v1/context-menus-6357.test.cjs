@@ -26,18 +26,21 @@ const archiveChecks=[
    '[et,en]=(0,s.useState)(null)','er=(0,s.useRef)(null)','ei=(0,s.useRef)(void 0)','useLayoutEffect','useEffect','"popover"','"system"',
   ]],
  },
- {
-  version:'26.1218.5643.0',
-  archive:resources+'26.1218.5643.0_x64__2p2nqsd0c76g0/app/resources/webview.asar',
+ ...[
+  ['26.1218.5643.0','182679.594c9523ce.js'],
+  ['26.1218.6710.0','182679.127b0c668f.js'],
+ ].map(([version,menuFile])=>({
+  version,
+  archive:resources+version+'_x64__2p2nqsd0c76g0/app/resources/webview.asar',
   states:5,moduleId:'HklR',
-  radix:['182679.594c9523ce.js','t:function(e){"use forget";let t,n,D,b,L,P,w,M,U,','Jq1M:',[
+  radix:[menuFile,'t:function(e){"use forget";let t,n,D,b,L,P,w,M,U,','Jq1M:',[
    '(0,r.c)(218)','nativeLink:ei','disableNative:el','children:ea','getItems:eo','n=!el','window.showNativeContextMenu','en[5]=n',
    '[eD,eb]=l.useState()','[eG,eX]=l.useState(),[eB,eV]=l.useState','[eH,eW]=l.useState(null)','data-context-menu-open',
    'l.useLayoutEffect(D,b)','l.useLayoutEffect(L,P)','ez=l.useRef(null),eY=l.useRef(null),[eZ,eq]=l.useState(null),eQ=l.useRef(void 0)',
    'eo&&null!=eG?eG:','en[64]=W','e8=h.K(W)','onOpenChange:e8','else eV(null),eC?.(!1),ez.current?.abort()','onCloseAutoFocus:eT','"contextmenu"',
   ]],
   sidebar:['652773.32c8e2d5c0.js','f=n("HklR")','f.t,{menuShortcuts:!0,getItems:m,preserveBrowserContextMenu:!0','dataAttributes:h.r.sidebarThreadRow('],
- },
+ })),
  {
   version:'26.1215.9514.0',
   archive:resources+'26.1215.9514.0_x64__2p2nqsd0c76g0/app/resources/webview.asar',

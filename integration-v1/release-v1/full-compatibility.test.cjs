@@ -148,6 +148,7 @@ test('Store renderer archive selection and receipt validation agree on legacy an
  });
 });
 const installedArchives=[
+ ['26.1218.6710.0','C:/Program Files/WindowsApps/OpenAI.Codex_26.1218.6710.0_x64__2p2nqsd0c76g0/app/resources/webview.asar'],
  ['26.1218.5643.0','C:/Program Files/WindowsApps/OpenAI.Codex_26.1218.5643.0_x64__2p2nqsd0c76g0/app/resources/webview.asar'],
  ['26.1215.9514.0','C:/Program Files/WindowsApps/OpenAI.Codex_26.1215.9514.0_x64__2p2nqsd0c76g0/app/resources/webview.asar'],
  ['26.1120.6357.0','C:/Program Files/WindowsApps/OpenAI.Codex_26.1120.6357.0_x64__2p2nqsd0c76g0/app/resources/app.asar'],

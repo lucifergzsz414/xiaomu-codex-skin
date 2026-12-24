@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "candidateId": "20261224-6710-v1.0.10",
+  "validatedCodexVersion": "26.1218.6710.0",
+  "runtimeSourceCommit": "248026c6161aa2baf0cedbadde1ddb5a0ed84234",
+  "skinSHA256": "d42dec820961d34f91c784d82eed5c4048572c098f3fd970574afb9b48c6b372",
+  "engineSHA256": "46b99fd290a81fc347a347efbb5a5f77c13f53fda753e977ba26b20330933a8d",
+  "acceptance": {
+    "independentCleanWindowsVerified": false,
+    "standalonePackageColdStartVerified": false,
+    "installedHotUpdateVerified": false,
+    "liveCompatibilityVerified": false,
+    "realSearchAndMenuInteractionsVerified": false,
+    "realSearchInteractionsVerified": false,
+    "searchScopeMemoryUserConfirmed": false,
+    "realContextMenuInteractionsVerified": false,
+    "installedOpeningUserConfirmed": false,
+    "terminalVisualVerified": false,
+    "repositoryAccessApprovalVisualVerified": false,
+    "repositoryAccessApprovalActionVerified": false,
+    "commandExecutionApprovalVerified": false,
+    "fileDiffVerified": false
+  },
+  "localAcceptance": {
+    "scope": "Read-only Store identity, registered desktop entry and renderer checks on 6710. No application restart or attachment.",
+    "packageVersion": "26.1218.6710.0",
+    "compatibility": "compatible",
+    "assetsChecked": 82,
+    "features": {
+      "core": true,
+      "sidebar": true,
+      "pages": true,
+      "panels": true,
+      "overlays": true,
+      "contextMenus": true
+    }
+  },
+  "syntheticSurfaceAcceptance": {
+    "scope": "Isolated menu and lifecycle tests cover the 9514/5643/6710 Radix layout, keyboard activation, cancellation, structural mismatch and cleanup. The 5372 entry cases use synthetic Store manifests."
+  },
+  "remaining": [
+    "Launch the sealed build through the desktop shortcut after exiting the previous session.",
+    "Check real sidebar menu, submenu and cancellation in the 6710 desktop client.",
+    "Check installation and recovery as a standard user on a separate Windows 11 desktop."
+  ]
+}
