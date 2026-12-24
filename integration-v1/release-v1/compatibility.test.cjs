@@ -91,6 +91,34 @@ test('numeric Rspack template loaders use literal chunk maps and matching parame
  }
 });
 
+test('5643 follows cached literal JS and CSS maps without executing the loader',()=>{
+ const root='webview/assets/100.aaaaaaaaaa.js';
+ const runtime='u.u=e=>542424===e?`assets/${e}.688a397e46.js`:`assets/async/${e}.${((__codex_chunks_21148 ??= {200:"bbbbbbbbbb",300:"cccccccccc",400:"dddddddddd"}))[e]}.js`,u.miniCssF=e=>`assets/async/${((__codex_chunks_206896 ??= {500:"eeeeeeeeeeee"}))[e]}.css`;if(false){}else if(/^(500)$/.test(e))s[e]=0;else{load(u.u(e))};u.e(542424);u.e(200);u.e(500);var __codex_chunks_21148;var __codex_chunks_206896;';
+ const files=rspack({[root]:runtime,'webview/assets/542424.688a397e46.js':'throw Error("never execute");disableNative showContextMenu'});
+ withArchive(files,archive=>{
+  const result=inspectArchive(archive,sampleContract);
+  assert.equal(result.mode,'compatible');
+  assert.equal(result.assetsChecked,5); // entry, sibling, two async modules and CSS
+ });
+ for(const invalid of [
+  runtime.replace('??=','||='),
+  runtime.replace('21148 ??=', '21148.extra ??='),
+  runtime.replace('u.miniCssF=', 'v.miniCssF='),
+  runtime.replace('206896 ??=', '206896 ='),
+  runtime.replace('[e]}.css','[other]}.css'),
+  runtime.replace('bbbbbbbbbb','aaaaaaaaaa'),
+  runtime.replace('200:"bbbbbbbbbb"', '200:"bbbbbbbbbb",200:"cccccccccc"'),
+  runtime.replace('"bbbbbbbbbb"','run()'),
+  runtime.replace('var __codex_chunks_21148;', 'var __codex_chunks_21148=other;'),
+  runtime.replaceAll('__codex_chunks_206896','__codex_chunks_21148').replace('var __codex_chunks_21148;',''),
+  '__codex_chunks_21148=other;'+runtime,
+  runtime.replace('var __codex_chunks_21148;', '/* var __codex_chunks_21148; */'),
+ ]){
+  assert.notEqual(invalid,runtime);
+  withArchive({...files,[root]:invalid},archive=>assert.throws(()=>inspectArchive(archive,sampleContract),/runtime/));
+ }
+});
+
 test('2770 resolves explicit sibling chunks alongside the async map without executing them',()=>{
  const root='webview/assets/100.aaaaaaaaaa.js';
  const direct='webview/assets/361296.a7e8c9d0e0.js';

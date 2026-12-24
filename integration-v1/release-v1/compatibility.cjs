@@ -12,6 +12,17 @@ function assessSources(sources,contract){
  const disabled=Object.keys(capabilities).filter(k=>!capabilities[k]);
  return {schema:1,core:capabilities.core,capabilities,disabled,mode:!capabilities.core?'unsupported':disabled.length?'degraded':'compatible'};
 }
+// 5643 hoists one variable per lazy chunk map. Only unwrap a literal
+// with one declaration and one use, never a shared or prefilled cache.
+function unwrapChunkMaps(source){
+ if(!source.includes('__codex_chunks_'))return source;
+ const uses=new Map();
+ for(const [key] of source.matchAll(/\b__codex_chunks_\d+\b/g))uses.set(key,(uses.get(key)||0)+1);
+ const declared=new Set();
+ for(const [,key] of source.matchAll(/(?:^|(?<=;))var (__codex_chunks_\d+);/gm))declared.add(key);
+ return source.replace(/(?<=\$\{)\(\((__codex_chunks_\d+) \?\?= (\{[^{}]+\})\)\)(?=\[[\w$]+\]\}\.(?:js|css)`)/g,
+  (full,key,map)=>uses.get(key)===2&&declared.has(key)?'('+map+')':full);
+}
 function inspectArchive(archive,contract){
  const fd=fs.openSync(archive,'r');
  try{
@@ -78,8 +89,11 @@ function inspectArchive(archive,contract){
     {js:/(?<![\w$.#])([A-Za-z_$][\w$]*)\.u=([A-Za-z_$][\w$]*)=>(?<direct>(?:(?:0|[1-9]\d*)===\2\?`assets\/\$\{\2\}\.[a-f0-9]{8,64}\.js`:)*)`assets\/async\/\$\{\2\}\.\$\{\(\{([^}]+)\}\)\[\2\]\}\.js`(?=[,;]|$)/g,
      css:'\\.miniCssF=([A-Za-z_$][\\w$]*)=>`assets/async/\\$\\{\\(\\{([^}]+)\\}\\)\\[\\1\\]\\}\\.css`'},
    ];
-   for(const source of wave)for(const {js,css} of loaderPatterns){
-    for(const match of source.matchAll(js))loaders.push({source,owner:match[1],body:match.at(-1),direct:match.groups?.direct||'',css});
+   for(const raw of wave){
+    const source=unwrapChunkMaps(raw);
+    for(const {js,css} of loaderPatterns){
+     for(const match of source.matchAll(js))loaders.push({source,owner:match[1],body:match.at(-1),direct:match.groups?.direct||'',css});
+    }
    }
    if(loaders.length!==1)throw Error('Unsupported runtime loader');
    const loader=loaders[0],escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');

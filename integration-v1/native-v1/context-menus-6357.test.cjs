@@ -27,6 +27,18 @@ const archiveChecks=[
   ]],
  },
  {
+  version:'26.1218.5643.0',
+  archive:resources+'26.1218.5643.0_x64__2p2nqsd0c76g0/app/resources/webview.asar',
+  states:5,moduleId:'HklR',
+  radix:['182679.594c9523ce.js','t:function(e){"use forget";let t,n,D,b,L,P,w,M,U,','Jq1M:',[
+   '(0,r.c)(218)','nativeLink:ei','disableNative:el','children:ea','getItems:eo','n=!el','window.showNativeContextMenu','en[5]=n',
+   '[eD,eb]=l.useState()','[eG,eX]=l.useState(),[eB,eV]=l.useState','[eH,eW]=l.useState(null)','data-context-menu-open',
+   'l.useLayoutEffect(D,b)','l.useLayoutEffect(L,P)','ez=l.useRef(null),eY=l.useRef(null),[eZ,eq]=l.useState(null),eQ=l.useRef(void 0)',
+   'eo&&null!=eG?eG:','en[64]=W','e8=h.K(W)','onOpenChange:e8','else eV(null),eC?.(!1),ez.current?.abort()','onCloseAutoFocus:eT','"contextmenu"',
+  ]],
+  sidebar:['652773.32c8e2d5c0.js','f=n("HklR")','f.t,{menuShortcuts:!0,getItems:m,preserveBrowserContextMenu:!0','dataAttributes:h.r.sidebarThreadRow('],
+ },
+ {
   version:'26.1215.9514.0',
   archive:resources+'26.1215.9514.0_x64__2p2nqsd0c76g0/app/resources/webview.asar',
   states:5,
@@ -71,7 +83,7 @@ function readAsset(archive,file){
 const validatedVersion=process.env.XIAOMU_CODEX_VALIDATED_VERSION;
 const activeChecks=validatedVersion?archiveChecks.filter(({version})=>version===validatedVersion):archiveChecks;
 assert.ok(activeChecks.length,'No native menu archive fixture for Store Codex '+validatedVersion);
-for(const {version,archive:installed,radix,popover,sidebar,states=3} of activeChecks){
+for(const {version,archive:installed,radix,popover,sidebar,states=3,moduleId='rmk3'} of activeChecks){
  const build=version.split('.')[2];
  const supplied=process.env['XIAOMU_CODEX_'+build+'_ASAR'];
  const archive=supplied||installed;
@@ -93,7 +105,7 @@ for(const {version,archive:installed,radix,popover,sidebar,states=3} of activeCh
   const source=readAsset(archive,'webview/assets/async/'+file);
   for(const token of tokens)assert.ok(source.includes(token),token);
   const menu=readAsset(archive,'webview/assets/async/'+radix[0]);
-  assert.ok(menu.lastIndexOf('rmk3:',menu.indexOf(radix[1]))>=0);
+  assert.ok(menu.lastIndexOf(moduleId+':',menu.indexOf(radix[1]))>=0);
  });
  if(popover)test('Store '+build+' native HTML popover uses original opener and stable DOM anchors',()=>{
   const [file,start,stop,getItems,tokens=[
