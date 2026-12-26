@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "candidateId": "20261226-6710-v1.0.11",
+  "validatedCodexVersion": "26.1218.6710.0",
+  "runtimeSourceCommit": "248026c6161aa2baf0cedbadde1ddb5a0ed84234",
+  "skinSHA256": "d42dec820961d34f91c784d82eed5c4048572c098f3fd970574afb9b48c6b372",
+  "engineSHA256": "46b99fd290a81fc347a347efbb5a5f77c13f53fda753e977ba26b20330933a8d",
+  "acceptance": {
+    "independentCleanWindowsVerified": false,
+    "standalonePackageColdStartVerified": false,
+    "installedHotUpdateVerified": false,
+    "liveCompatibilityVerified": false,
+    "realSearchAndMenuInteractionsVerified": false,
+    "realSearchInteractionsVerified": false,
+    "searchScopeMemoryUserConfirmed": false,
+    "realContextMenuInteractionsVerified": false,
+    "installedOpeningUserConfirmed": false,
+    "terminalVisualVerified": false,
+    "repositoryAccessApprovalVisualVerified": false,
+    "repositoryAccessApprovalActionVerified": false,
+    "commandExecutionApprovalVerified": false,
+    "fileDiffVerified": false
+  },
+  "localAcceptance": {
+    "scope": "Uses the Store 6710 compatibility baseline from 1.0.10; unchanged skin and engine. Local package and shortcut checks use isolated directories under Windows PowerShell 5.1.",
+    "packageVersion": "26.1218.6710.0",
+    "compatibility": "compatible",
+    "assetsChecked": 82,
+    "features": {
+      "core": true,
+      "sidebar": true,
+      "pages": true,
+      "panels": true,
+      "overlays": true,
+      "contextMenus": true
+    }
+  },
+  "syntheticSurfaceAcceptance": {
+    "scope": "The 1.0.10 menu and lifecycle coverage remains in the source suite. Clean install verification covers missing and misdirected desktop or Start menu shortcuts, and the internal installer layout stays at 1.0.0."
+  },
+  "remaining": [
+    "Independent Windows 11 standard-user execution was skipped.",
+    "Actual 1.0.11 client startup and menu interactions were not repeated."
+  ]
+}
