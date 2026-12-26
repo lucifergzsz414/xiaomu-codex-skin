@@ -1,7 +1,9 @@
-param(
+﻿param(
   [ValidateSet('ValidatePackage','Before','Installed','Started','Restored')][string]$Phase='ValidatePackage',
   [string]$SkinPackage=(Join-Path $PSScriptRoot 'skin'),
-  [string]$ReportDirectory=(Join-Path $PSScriptRoot 'acceptance-results')
+  [string]$ReportDirectory=(Join-Path $PSScriptRoot 'acceptance-results'),
+  [string]$ShortcutDirectory=[Environment]::GetFolderPath('Desktop'),
+  [string]$ManagementShortcutDirectory=[Environment]::GetFolderPath([Environment+SpecialFolder]::Programs,[Environment+SpecialFolderOption]::DoNotVerify)
 )
 $ErrorActionPreference='Stop'
 $env:PSModulePath="$env:SystemRoot\System32\WindowsPowerShell\v1.0\Modules;$env:ProgramFiles\WindowsPowerShell\Modules"
@@ -18,6 +20,27 @@ function Read-Runtime($Root){
   $age=([datetime]::UtcNow-[datetime]::Parse($status.atUtc).ToUniversalTime()).TotalSeconds
   if((Test-ControlActivePage $status) -and $age -ge -5 -and $age -lt 20){return 'active'}
   return 'checking'
+}
+function Check-InstalledShortcuts($InstallDirectory, $Desktop, $Programs){
+  $shell=New-XiaomuShortcutShell
+  $scriptHost=Join-Path $env:SystemRoot 'System32\wscript.exe'
+  $entries=@(
+    @{directory=$Desktop;name='小睦 Codex.lnk';script='launch.vbs';label='desktop launch shortcut'},
+    @{directory=$Desktop;name='小睦皮肤管理.lnk';script='manage.vbs';label='desktop manager shortcut'},
+    @{directory=$Programs;name='小睦皮肤管理.lnk';script='manage.vbs';label='Start menu manager shortcut'}
+  )
+  foreach($entry in $entries){
+    $valid=$false
+    if($entry.directory){
+      $path=Join-Path $entry.directory $entry.name
+      if(Test-Path -LiteralPath $path -PathType Leaf){
+        $link=$shell.CreateShortcut($path)
+        $argsExpected='"'+(Join-Path $InstallDirectory $entry.script)+'"'
+        $valid=$link.TargetPath -ieq $scriptHost -and $link.Arguments -ceq $argsExpected
+      }
+    }
+    Check $entry.label $valid
+  }
 }
 function Prior-Passed($Name,$Candidate,$RunId){
   $path=Join-Path $ReportDirectory ($Name+'.json')
@@ -53,6 +76,10 @@ try{
     $baselinePath=Join-Path $ReportDirectory 'Before.json'
     if(Test-Path -LiteralPath $baselinePath){$baseline=Get-Content -LiteralPath $baselinePath -Raw|ConvertFrom-Json;$runId=[string]$baseline.testRunId}
     Check 'Before baseline passed for this exact candidate and run' ($runId -cmatch '^[a-f0-9]{32}$' -and (Prior-Passed 'Before' $candidate $runId))
+    if($Phase -eq 'Installed'){
+      . (Join-Path $SkinPackage 'entrypoints.ps1') -Mode Functions
+      Check-InstalledShortcuts $installed $ShortcutDirectory $ManagementShortcutDirectory
+    }
     if($Phase -eq 'Started'){
       Check 'Installed checks passed for this candidate and run' (Prior-Passed 'Installed' $candidate $runId)
       Check 'dependencies ready' $dependencies.ready

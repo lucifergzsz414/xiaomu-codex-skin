@@ -218,3 +218,41 @@ test('the bundled clean-environment checker accepts the same future product and 
   assert.equal(fs.existsSync(f.parent),false);assert.equal(fs.readdirSync(f.desktop).length,0);
  }finally{f.cleanup();}
 });
+
+test('Installed checks all three shortcuts and reports missing or misdirected entries',()=>{
+ const f=fixture();
+ try{
+  const source=f.packageFor('1.0.10','1.0.0');
+  const report=path.join(f.root,'report');
+  const local=path.join(f.root,'本地 配置');
+  const installParent=path.join(local,'XiaomuCodexSkin');
+  const checker=quote(path.join(__dirname,'clean-environment-check.ps1'));
+  function run(phase,expectedExit=0){
+   const code="$env:LOCALAPPDATA="+quote(local)+"; & "+checker+
+    " -Phase "+phase+" -SkinPackage "+quote(source)+" -ReportDirectory "+quote(report)+
+    " -ShortcutDirectory "+quote(f.desktop)+" -ManagementShortcutDirectory "+quote(f.programs)+"; exit $LASTEXITCODE";
+   if(expectedExit===0)powershell(code);
+   else assert.throws(()=>powershell(code),{status:expectedExit});
+   return JSON.parse(fs.readFileSync(path.join(report,phase+'.json'),'utf8'));
+  }
+  assert.equal(run('Before').technicalChecksPassed,true);
+  powershell('& '+quote(path.join(source,'install.ps1'))+' -SourceRoot '+quote(source)+
+   ' -InstallParent '+quote(installParent)+' -ShortcutDirectory '+quote(f.desktop)+
+   ' -ManagementShortcutDirectory '+quote(f.programs));
+  const launch=path.join(f.desktop,'小睦 Codex.lnk');
+  const desktopManager=path.join(f.desktop,'小睦皮肤管理.lnk');
+  const menuManager=path.join(f.programs,'小睦皮肤管理.lnk');
+  const launchBackup=fs.readFileSync(launch), menuBackup=fs.readFileSync(menuManager);
+  const firstCheck=run('Installed');
+  assert.equal(firstCheck.technicalChecksPassed,true);
+  assert.equal(firstCheck.checks.filter(check=>check.name.endsWith('shortcut')&&check.passed).length,3);
+  fs.unlinkSync(launch);
+  fs.copyFileSync(desktopManager,menuManager);
+  f.shortcut(menuManager,path.join(process.env.SystemRoot||'C:\\Windows','explorer.exe'));
+  assert.deepEqual(run('Installed',1).checks.filter(check=>!check.passed).map(check=>check.name),
+   ['desktop launch shortcut','Start menu manager shortcut']);
+  fs.writeFileSync(launch,launchBackup);
+  fs.writeFileSync(menuManager,menuBackup);
+  assert.equal(run('Installed').technicalChecksPassed,true);
+ }finally{f.cleanup();}
+});
